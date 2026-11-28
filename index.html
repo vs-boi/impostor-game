@@ -844,56 +844,90 @@
             document.getElementById('modal-custom-cat').classList.add('hidden');
         }
 
-        // Short 1–2 word associations give the impostor a nudge without revealing the answer.
-        function getRelatedWordHint(word) {
+        // Give impostors a helpful but not answer-revealing clue.
+        // The category is included so the clue has context even when the word is unfamiliar.
+        function getRelatedWordHint(word, categoryName = "General") {
             const key = String(word).trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-            const hints = {
-                'green goblin': 'Spider-Man', 'spider man': 'Peter Parker',
-                'iron man': 'Tony Stark', 'batman': 'Gotham City',
-                'superman': 'Kryptonite', 'joker': 'Harley Quinn',
-                'venom': 'Symbiote', 'thanos': 'Infinity Stones',
-                'loki': 'Asgard', 'doctor octopus': 'Mechanical Arms',
-                'magneto': 'Magnetism', 'darth vader': 'Dark Side',
-                'captain america': 'Vibranium Shield', 'black panther': 'Wakanda',
-                'thor': 'Mjolnir', 'hulk': 'Gamma Radiation',
-                'wonder woman': 'Themyscira', 'aquaman': 'Atlantis',
-                'harry potter': 'Hogwarts', 'star wars': 'Lightsabers',
-                'titanic': 'Iceberg', 'jurassic park': 'Dinosaurs',
-                'finding nemo': 'Clownfish', 'the lion king': 'Pride Rock',
-                'inception': 'Dreams', 'avatar': 'Pandora', 'barbie': 'Pink World',
-                'shrek': 'Talking Donkey', 'minecraft': 'Creepers',
-                'fortnite': 'Battle Bus', 'among us': 'Crewmates',
-                'pokemon': 'Pikachu', 'super mario bros': 'Mushroom Kingdom',
-                'google': 'Search Engine', 'youtube': 'Video Creators',
-                'instagram': 'Photo Reels', 'whatsapp': 'Green Chats',
-                'netflix': 'Red N', 'spotify': 'Playlists',
-                'samosa': 'Chutney', 'pani puri': 'Spiced Water',
-                'pizza': 'Mozzarella', 'burger': 'French Fries',
-                'taj mahal': 'Shah Jahan', 'eiffel tower': 'Paris',
-                'great wall of china': 'Ancient China',
-                'statue of liberty': 'Torch', 'burj khalifa': 'Dubai',
-                'mount everest': 'Himalayas', 'kolkata': 'Howrah Bridge',
-                'mumbai': 'Bollywood', 'delhi': 'India Gate',
-                'lion': 'Mane', 'elephant': 'Trunk',
-                'tiger': 'Stripes', 'penguin': 'Antarctica',
-                'dolphin': 'Echolocation', 'cricket': 'Wickets',
-                'football': 'Goalkeeper', 'chess': 'Checkmate'
-            };
-            if (hints[key]) return hints[key];
+            const category = String(categoryName || "General").trim();
 
-            // Compact fallback associations for words not in the curated list.
-            const compactClues = [
-                [/^the |^a /, 'Famous Reference'],
-                [/bear|lion|tiger|elephant|zebra|panda|giraffe|wolf|fox|shark|whale|octopus|eagle|owl|snake|cobra|crocodile|alligator|kangaroo|koala|penguin|dolphin|cheetah|leopard|jaguar|gorilla|chimpanzee|hippopotamus|rhino|camel|sloth|moose|flamingo|peacock/i, 'Animal Clue'],
-                [/tower|bridge|palace|museum|temple|fort|wall|monument|falls|mount|mountain|park|opera|statue|gate|pyramid|colosseum|everest|taj mahal|qutub|hawa mahal/i, 'Famous Landmark'],
-                [/movie|film|cinema|inception|titanic|avatar|shrek|barbie|joker|dune|frozen|gladiator/i, 'Movie Reference'],
-                [/pizza|burger|sushi|ramen|taco|pasta|samosa|puri|bhaji|vada|dosa|idli|momo|kebab|biryani|chow|noodle|waffle|pancake|rice|soup|bread|cake|sweet|jalebi|kulfi|lassi/i, 'Food Pairing'],
-                [/google|apple|microsoft|amazon|meta|tesla|nvidia|samsung|sony|intel|adobe|netflix|spotify|uber|airbnb|paypal|twitter|snapchat|tiktok|youtube|instagram|whatsapp|telegram|linkedin|reddit|discord|zoom|slack|canva|chatgpt/i, 'Tech Link'],
-                [/minecraft|fortnite|pubg|valorant|pokemon|mario|zelda|roblox|among us|clash|witcher|elden ring|fifa|tekken|dota|overwatch/i, 'Game Reference'],
-                [/man|woman|thor|hulk|batman|superman|spider|captain|wonder|black panther|wolverine|deadpool|thanos|loki|venom|magneto|vader|joker/i, 'Hero Connection']
-            ];
-            const match = compactClues.find(([pattern]) => pattern.test(key));
-            return match ? match[1] : 'Related Clue';
+            const hints = {
+                'green goblin': 'Spider-Man’s enemy',
+                'spider man': 'Peter Parker; web-slinging hero',
+                'iron man': 'Tony Stark; armored hero',
+                'batman': 'Gotham; the Dark Knight',
+                'superman': 'Kryptonite; the Daily Planet',
+                'joker': 'Gotham’s famous clown villain',
+                'venom': 'Symbiote; alien antihero',
+                'thanos': 'Infinity Stones; cosmic villain',
+                'loki': 'Asgard; trickster god',
+                'doctor octopus': 'Mechanical tentacles',
+                'magneto': 'Magnetic powers; X-Men',
+                'darth vader': 'The Force; dark-side villain',
+                'captain america': 'Star-spangled shield',
+                'black panther': 'Wakanda; vibranium',
+                'thor': 'Mjolnir; Asgard',
+                'hulk': 'Gamma-powered; green giant',
+                'wonder woman': 'Amazon warrior; lasso',
+                'aquaman': 'Atlantis; ocean hero',
+                'harry potter': 'Hogwarts; wizarding world',
+                'star wars': 'Galactic saga; lightsabers',
+                'titanic': 'Ocean liner; iceberg',
+                'jurassic park': 'Dinosaurs; theme park',
+                'finding nemo': 'Ocean adventure; clownfish',
+                'the lion king': 'Savannah; royal pride',
+                'inception': 'Dreams within dreams',
+                'avatar': 'Pandora; blue inhabitants',
+                'barbie': 'Doll; pink fashion world',
+                'shrek': 'Ogre; fairy-tale swamp',
+                'minecraft': 'Blocks; crafting and survival',
+                'fortnite': 'Battle royale; building',
+                'among us': 'Crewmates; hidden saboteur',
+                'pokemon': 'Pocket monsters; catching and battling',
+                'super mario bros': 'Mushroom Kingdom; plumber hero',
+                'google': 'Search; online services',
+                'youtube': 'Video sharing; creators',
+                'instagram': 'Photos; reels and stories',
+                'whatsapp': 'Messaging; green chat app',
+                'netflix': 'Streaming; films and series',
+                'spotify': 'Music streaming; playlists',
+                'samosa': 'Crispy triangular snack; chutney',
+                'pani puri': 'Crispy puri; tangy filling water',
+                'pizza': 'Baked flatbread; cheese and toppings',
+                'burger': 'Bun; patty and fillings',
+                'taj mahal': 'Agra; marble mausoleum',
+                'eiffel tower': 'Paris; iron lattice tower',
+                'great wall of china': 'Ancient fortification; China',
+                'statue of liberty': 'New York; torch-bearing statue',
+                'burj khalifa': 'Dubai; skyscraper',
+                'mount everest': 'Himalayas; highest peak',
+                'kolkata': 'West Bengal; Howrah Bridge',
+                'mumbai': 'Maharashtra; Gateway of India',
+                'delhi': 'India’s capital region; Red Fort',
+                'lion': 'Big cat; mane',
+                'elephant': 'Large mammal; trunk',
+                'tiger': 'Big cat; striped coat',
+                'penguin': 'Flightless bird; cold regions',
+                'dolphin': 'Marine mammal; echolocation',
+                'cricket': 'Bat-and-ball sport; wickets',
+                'football': 'Team sport; goals and goalkeeper',
+                'chess': 'Board game; checkmate'
+            };
+
+            let specific = hints[key];
+            if (!specific) {
+                const categoryKey = category.toLowerCase();
+                if (/movie|film|cinema|blockbuster/.test(categoryKey)) specific = 'A film title or movie-world reference';
+                else if (/food|dish|cuisine|street food|snack/.test(categoryKey)) specific = 'A food or dish; think ingredients or how it is served';
+                else if (/animal|wildlife|creature/.test(categoryKey)) specific = 'An animal; think habitat or a distinctive feature';
+                else if (/city|landmark|location|destination|geograph/.test(categoryKey)) specific = 'A place; think country, region or famous feature';
+                else if (/game|gaming/.test(categoryKey)) specific = 'A game; think gameplay, platform or characters';
+                else if (/superhero|villain|hero|comic/.test(categoryKey)) specific = 'A character; think powers, allies or universe';
+                else if (/app|tech|digital|brand/.test(categoryKey)) specific = 'A technology or brand; think its main service or product';
+                else if (/household|object|daily item/.test(categoryKey)) specific = 'A common object; think where it is used or what it does';
+                else specific = 'Think of its use, setting, or a familiar association';
+            }
+
+            return `Category: ${category} · Hint: ${specific}`;
         }
 
         // Helper to generate dynamic structural word clues for Impostors
@@ -1095,7 +1129,7 @@
 
             if (player.isImpostor) {
                 document.getElementById('card-impostor').classList.remove('hidden');
-                document.getElementById('impostor-hint-cat').innerText = getRelatedWordHint(gameState.currentWord);
+                document.getElementById('impostor-hint-cat').innerText = getRelatedWordHint(gameState.currentWord, gameState.categoryName);
 
                 const wordClues = generateWordClues(gameState.currentWord);
                 const cluesListEl = document.getElementById('impostor-word-clues');
