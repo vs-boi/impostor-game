@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0B0F19">
     <title>Who is the Impostor? - Party Game</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%95%B5%EF%B8%8F%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons CDN -->
+    <!-- Lucide Icons CDN (game still works if this fails to load) -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -49,29 +51,38 @@
             -webkit-user-select: none;
             touch-action: manipulation;
         }
+        input, textarea { user-select: text; -webkit-user-select: text; }
         .glass-panel {
             background: rgba(21, 28, 44, 0.85);
             backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.08);
         }
-        ::-webkit-scrollbar {
-            width: 4px;
+        /* The role card must own touch gestures so swiping up doesn't scroll the page */
+        .reveal-surface { touch-action: none; outline: none; }
+        .reveal-surface:focus-visible { box-shadow: 0 0 0 2px #6366F1; }
+        #card-hidden { transition: transform .25s ease, opacity .25s ease; will-change: transform, opacity; }
+        #card-hidden.dragging { transition: none; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #0B0F19; }
+        ::-webkit-scrollbar-thumb { background: #2A3449; border-radius: 4px; }
+        @keyframes timeUpPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
         }
-        ::-webkit-scrollbar-track {
-            background: #0B0F19;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #2A3449;
-            border-radius: 4px;
+        .time-up { animation: timeUpPulse 0.8s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+            .time-up, .animate-bounce { animation: none !important; }
+            #card-hidden { transition: none; }
         }
     </style>
 </head>
 <body class="font-sans min-h-screen flex flex-col justify-between overflow-x-hidden antialiased">
 
     <!-- Top Navigation Bar -->
-    <header class="p-4 border-b border-brand-border/40 glass-panel sticky top-0 z-50">
+    <header class="p-4 border-b border-brand-border/40 glass-panel sticky top-0 z-40">
         <div class="max-w-md mx-auto flex justify-between items-center">
-            <div class="flex items-center gap-2 cursor-pointer" onclick="showScreen('screen-setup')">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="goHome()" role="button" tabindex="0"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome();}" aria-label="Back to setup">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-red-600 to-indigo-600 flex items-center justify-center font-bold text-lg shadow-lg text-white">
                     <i data-lucide="shield-alert" class="w-5 h-5"></i>
                 </div>
@@ -79,7 +90,7 @@
                     IMPOSTOR
                 </h1>
             </div>
-            <button onclick="openRuleModal()" class="p-2 rounded-xl bg-brand-border/40 text-gray-300 hover:text-white hover:bg-brand-border/70 transition-all">
+            <button onclick="openRuleModal()" aria-label="How to play" class="p-2 rounded-xl bg-brand-border/40 text-gray-300 hover:text-white hover:bg-brand-border/70 transition-all">
                 <i data-lucide="help-circle" class="w-5 h-5"></i>
             </button>
         </div>
@@ -87,7 +98,7 @@
 
     <!-- Main Container -->
     <main class="max-w-md w-full mx-auto p-4 flex-1 flex flex-col justify-center my-auto">
-        
+
         <!-- ------------------------------------------------------------- -->
         <!-- SCREEN 1: GAME SETUP -->
         <!-- ------------------------------------------------------------- -->
@@ -100,21 +111,21 @@
             <!-- Player List Section -->
             <div class="glass-panel rounded-2xl p-5 space-y-4 shadow-xl">
                 <div class="flex justify-between items-center">
-                    <label class="text-sm font-semibold text-gray-300 flex items-center gap-2">
+                    <label for="player-name-input" class="text-sm font-semibold text-gray-300 flex items-center gap-2">
                         <i data-lucide="users" class="w-4 h-4 text-indigo-400"></i> Player Roster
                     </label>
                     <span id="player-count-badge" class="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-500/20">
-                        4 / 15 Players
+                        0 / 15 Players
                     </span>
                 </div>
 
                 <!-- Input to add player -->
                 <div class="flex gap-2">
-                    <input type="text" id="player-name-input" placeholder="Enter player name..." 
-                           maxlength="15"
+                    <input type="text" id="player-name-input" placeholder="Enter player name..."
+                           maxlength="15" autocomplete="off"
                            onkeydown="if(event.key==='Enter') addPlayer()"
-                           class="flex-1 px-3.5 py-2.5 bg-brand-dark/80 border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500">
-                    <button onclick="addPlayer()" 
+                           class="flex-1 min-w-0 px-3.5 py-2.5 bg-brand-dark/80 border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <button onclick="addPlayer()"
                             class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl transition-all flex items-center gap-1">
                         <i data-lucide="plus" class="w-4 h-4"></i> Add
                     </button>
@@ -131,27 +142,55 @@
                 <!-- Impostor Selection -->
                 <div>
                     <div class="flex justify-between items-center mb-2">
-                        <label class="text-sm font-semibold text-gray-300 flex items-center gap-2">
+                        <span class="text-sm font-semibold text-gray-300 flex items-center gap-2">
                             <i data-lucide="user-x" class="w-4 h-4 text-red-400"></i> Impostors Count
-                        </label>
-                        <span id="impostor-auto-hint" class="text-[11px] text-gray-400">Recommended for total players</span>
+                        </span>
+                        <span id="impostor-auto-hint" class="text-[11px] text-gray-400">Recommended: 1</span>
                     </div>
                     <div id="impostor-buttons-grid" class="grid grid-cols-4 gap-2">
                         <!-- Dynamically populated buttons -->
                     </div>
                 </div>
 
+                <!-- Impostor Hint Strength -->
+                <div>
+                    <div class="flex justify-between items-center mb-2 gap-2">
+                        <span class="text-sm font-semibold text-gray-300 flex items-center gap-2 shrink-0">
+                            <i data-lucide="lightbulb" class="w-4 h-4 text-amber-400"></i> Impostor Hints
+                        </span>
+                        <span id="hint-level-desc" class="text-[11px] text-gray-400 text-right"></span>
+                    </div>
+                    <div id="hint-level-grid" class="grid grid-cols-4 gap-2">
+                        <!-- Dynamically populated buttons -->
+                    </div>
+                </div>
+
+                <!-- Last chance guess toggle -->
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="text-sm font-semibold text-gray-300 flex items-center gap-2">
+                            <i data-lucide="target" class="w-4 h-4 text-pink-400"></i> Last-Chance Guess
+                        </p>
+                        <p class="text-[11px] text-gray-400 mt-0.5 leading-snug">When the last impostor is caught they get one guess at the word. Guess right and they steal the win.</p>
+                    </div>
+                    <button id="last-chance-switch" role="switch" aria-checked="true" aria-label="Last-chance guess"
+                            onclick="toggleLastChance()"
+                            class="relative w-12 h-7 rounded-full shrink-0 transition-colors bg-pink-600">
+                        <span id="last-chance-knob" class="absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+                    </button>
+                </div>
+
                 <!-- Discussion Timer Setup -->
                 <div>
                     <div class="flex justify-between items-center mb-2">
-                        <label class="text-sm font-semibold text-gray-300 flex items-center gap-2">
+                        <label for="timer-count" class="text-sm font-semibold text-gray-300 flex items-center gap-2">
                             <i data-lucide="clock" class="w-4 h-4 text-emerald-400"></i> Discussion Time
                         </label>
                         <span id="timer-val" class="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
                             2 Minutes
                         </span>
                     </div>
-                    <input type="range" id="timer-count" min="0" max="5" step="0.5" value="2" 
+                    <input type="range" id="timer-count" min="0" max="5" step="0.5" value="2"
                            class="w-full h-2 bg-brand-border rounded-lg appearance-none cursor-pointer accent-emerald-500"
                            oninput="updateTimerLabel()">
                     <div class="flex justify-between text-[10px] text-gray-500 mt-1">
@@ -164,14 +203,14 @@
 
                 <!-- Multiple Categories Trigger -->
                 <div>
-                    <label class="text-sm font-semibold text-gray-300 flex items-center gap-2 mb-2">
+                    <span class="text-sm font-semibold text-gray-300 flex items-center gap-2 mb-2">
                         <i data-lucide="layers" class="w-4 h-4 text-purple-400"></i> Categories Selected
-                    </label>
-                    <button onclick="openCategoryModal()" 
+                    </span>
+                    <button onclick="openCategoryModal()"
                             class="w-full py-3 px-4 rounded-xl bg-brand-dark/80 border border-brand-border flex items-center justify-between hover:border-indigo-500/50 transition-all group">
                         <div class="text-left">
                             <p id="selected-cats-summary" class="font-bold text-white text-sm">All Categories Selected</p>
-                            <p id="selected-words-count" class="text-[11px] text-purple-400">5000+ total unique words in pool</p>
+                            <p id="selected-words-count" class="text-[11px] text-purple-400">Loading words…</p>
                         </div>
                         <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform"></i>
                     </button>
@@ -179,7 +218,7 @@
             </div>
 
             <!-- Start Game Button -->
-            <button onclick="startGame()" 
+            <button onclick="startGame()"
                     class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 via-purple-600 to-indigo-600 hover:from-red-500 hover:to-indigo-500 font-extrabold text-white text-lg shadow-lg shadow-indigo-500/25 active:scale-95 transition-all flex items-center justify-center gap-2">
                 <i data-lucide="play" class="w-5 h-5 fill-current"></i> START GAME
             </button>
@@ -190,36 +229,34 @@
         <!-- SCREEN 2: PASS THE PHONE & ROLE REVEAL -->
         <!-- ------------------------------------------------------------- -->
         <section id="screen-pass" class="hidden space-y-5 text-center">
-            
+
             <div class="space-y-1">
-                <span class="px-3 py-1 bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-semibold rounded-full uppercase tracking-wider">
+                <span id="pass-progress" class="px-3 py-1 bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-semibold rounded-full uppercase tracking-wider">
                     Secret Pass Phase
                 </span>
-                <h2 id="pass-player-title" class="text-3xl font-black text-white tracking-tight">
+                <h2 id="pass-player-title" class="text-3xl font-black text-white tracking-tight break-words">
                     Pass to Player
                 </h2>
                 <p class="text-xs text-gray-400">Keep the screen hidden from other players!</p>
             </div>
 
-            <!-- Role Card Frame with Scroll Up Gesture -->
-            <div id="role-card-container" 
-                 class="glass-panel rounded-3xl p-6 min-h-[340px] flex flex-col justify-center items-center relative overflow-hidden border border-brand-border/60 transition-all">
-                
-                <!-- UNREVEALED STATE (Scroll Up Prompt) -->
+            <!-- Role Card Frame with swipe-up gesture -->
+            <div id="role-card-container" tabindex="0" aria-label="Role card. Swipe up, scroll, or press Enter to reveal your role."
+                 class="reveal-surface glass-panel rounded-3xl p-6 min-h-[360px] flex flex-col justify-center items-center relative overflow-hidden border border-brand-border/60 transition-all">
+
+                <!-- UNREVEALED STATE -->
                 <div id="card-hidden" class="space-y-4 flex flex-col items-center justify-center h-full w-full py-8">
-                    <div id="swipe-icon-box" class="w-16 h-16 rounded-full bg-brand-dark flex items-center justify-center border-2 border-indigo-500/40 text-indigo-400 animate-bounce">
+                    <div class="w-16 h-16 rounded-full bg-brand-dark flex items-center justify-center border-2 border-indigo-500/40 text-indigo-400 animate-bounce">
                         <i data-lucide="chevron-up" class="w-8 h-8"></i>
                     </div>
                     <div>
-                        <p class="text-sm font-bold text-white">Scroll / Drag Up to Reveal</p>
-                        <p class="text-[11px] text-gray-400 max-w-[220px] mt-1">Drag the card upwards to unlock secret identity</p>
+                        <p class="text-sm font-bold text-white">Swipe Up to Reveal</p>
+                        <p class="text-[11px] text-gray-400 max-w-[230px] mt-1">Drag the card upwards (or scroll up) to unlock your secret identity</p>
                     </div>
-
-                    <!-- Visual Drag Slider Indicator -->
-                    <div class="w-full max-w-[200px] h-12 bg-brand-dark/90 rounded-2xl border border-brand-border relative overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing"
-                         id="drag-reveal-track">
-                        <span class="text-xs font-bold text-gray-400 tracking-wider uppercase select-none">Slide Up ▲</span>
-                    </div>
+                    <button id="btn-tap-reveal" type="button" onclick="unlockRoleReveal()"
+                            class="text-[11px] font-semibold text-gray-500 hover:text-gray-300 underline underline-offset-2">
+                        Can't swipe? Tap to reveal
+                    </button>
                 </div>
 
                 <!-- REVEALED CIVILIAN STATE -->
@@ -229,24 +266,24 @@
                     </div>
                     <div class="text-gray-400 text-xs uppercase tracking-widest font-bold">Category</div>
                     <div id="reveal-cat-name" class="text-base font-semibold text-gray-200">Category Name</div>
-                    <div class="py-4 bg-brand-dark/70 rounded-2xl border border-brand-border">
+                    <div class="py-4 px-2 bg-brand-dark/70 rounded-2xl border border-brand-border">
                         <div class="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">The Word Is</div>
-                        <div id="reveal-word" class="text-2xl font-black text-emerald-400 tracking-wide mt-1">SECRET WORD</div>
+                        <div id="reveal-word" class="text-2xl font-black text-emerald-400 tracking-wide mt-1 break-words">SECRET WORD</div>
                     </div>
-                    <p class="text-[11px] text-gray-400 italic">Blend in and discover who does not know this word!</p>
+                    <p class="text-[11px] text-gray-400 italic">Describe it just enough to prove you know it &mdash; without making it easy for the impostor!</p>
                 </div>
 
                 <!-- REVEALED IMPOSTOR STATE -->
-                <div id="card-impostor" class="hidden space-y-4 w-full">
-                    <div class="inline-block px-3 py-1 bg-red-500/20 text-red-400 text-xs font-bold rounded-full border border-red-500/40 mb-2">
+                <div id="card-impostor" class="hidden space-y-3 w-full">
+                    <div class="inline-block px-3 py-1 bg-red-500/20 text-red-400 text-xs font-bold rounded-full border border-red-500/40">
                         YOU ARE AN IMPOSTOR
                     </div>
-                    <div class="py-4 bg-red-950/30 rounded-2xl border border-red-500/30">
-                        <i data-lucide="shield-alert" class="w-8 h-8 text-red-500 mx-auto mb-1"></i>
+                    <div class="py-3 bg-red-950/30 rounded-2xl border border-red-500/30">
+                        <i data-lucide="shield-alert" class="w-7 h-7 text-red-500 mx-auto mb-1"></i>
                         <div class="text-xl font-black text-red-400 tracking-wider">NO WORD FOR YOU</div>
                         <div class="text-[11px] text-red-300/80 mt-0.5">Pretend you know the secret word!</div>
                     </div>
-                    
+
                     <!-- Teammate Information -->
                     <div id="teammates-box" class="p-3 bg-brand-dark/80 rounded-xl border border-brand-border text-left space-y-1">
                         <div class="text-[11px] text-red-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
@@ -255,23 +292,15 @@
                         <p id="teammates-list" class="text-sm font-semibold text-gray-200">None (Solo Impostor)</p>
                     </div>
 
-                    <!-- Enhanced Impostor Secret Sub-Hint & Structural Clues -->
-                    <div class="p-3 bg-indigo-500/10 rounded-xl border border-indigo-500/30 text-left space-y-2">
-                        <div>
-                            <div class="text-[11px] text-indigo-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                                <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Related Hint (1–2 Words):
-                            </div>
-                            <p id="impostor-hint-cat" class="text-xs font-bold text-gray-200 mt-0.5">A short association will appear here.</p>
+                    <!-- Impostor hints (content depends on the Hint Strength setting) -->
+                    <div id="impostor-hints-box" class="p-3 bg-indigo-500/10 rounded-xl border border-indigo-500/30 text-left space-y-2">
+                        <div class="text-[11px] text-indigo-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i> Your Intel
                         </div>
-                        <div class="border-t border-indigo-500/20 pt-2">
-                            <div class="text-[11px] text-purple-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                                <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Secret Word Clues:
-                            </div>
-                            <ul id="impostor-word-clues" class="text-xs text-gray-300 font-medium space-y-0.5 mt-1 list-disc list-inside">
-                                <!-- Dynamic Structural Clues -->
-                            </ul>
-                        </div>
+                        <ul id="impostor-hints-list" class="space-y-1.5"></ul>
                     </div>
+
+                    <p id="impostor-tip" class="text-[11px] text-gray-400 italic leading-snug"></p>
                 </div>
 
             </div>
@@ -280,7 +309,7 @@
             <div class="space-y-3">
                 <button id="btn-next-player" onclick="nextPlayerPass()" disabled
                         class="w-full py-4 rounded-2xl bg-gray-700 opacity-50 cursor-not-allowed text-white font-extrabold text-base transition-all flex items-center justify-center gap-2">
-                    GOT IT! NEXT PLAYER <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    SWIPE UP TO REVEAL <i data-lucide="lock" class="w-4 h-4"></i>
                 </button>
             </div>
         </section>
@@ -291,7 +320,7 @@
         <!-- ------------------------------------------------------------- -->
         <section id="screen-game" class="hidden space-y-6 text-center">
             <div class="space-y-1">
-                <span class="px-3 py-1 bg-purple-500/10 border border-purple-500/30 text-purple-400 text-xs font-semibold rounded-full uppercase tracking-wider">
+                <span id="discussion-round-badge" class="px-3 py-1 bg-purple-500/10 border border-purple-500/30 text-purple-400 text-xs font-semibold rounded-full uppercase tracking-wider">
                     Discussion Phase
                 </span>
                 <h2 class="text-2xl font-black text-white">Find the Impostors!</h2>
@@ -299,18 +328,18 @@
             </div>
 
             <!-- Starter Announcement Card -->
-            <div class="glass-panel rounded-2xl p-4 border border-indigo-500/40 bg-indigo-950/30 flex items-center justify-between">
-                <div class="text-left flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold">
+            <div class="glass-panel rounded-2xl p-4 border border-indigo-500/40 bg-indigo-950/30 flex items-center justify-between gap-3">
+                <div class="text-left flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 shrink-0 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold">
                         <i data-lucide="sparkles" class="w-5 h-5"></i>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-400 block">Starts The Discussion</span>
-                        <h3 id="starter-player-name" class="text-lg font-black text-white">Player Name</h3>
+                        <h3 id="starter-player-name" class="text-lg font-black text-white truncate">Player Name</h3>
                     </div>
                 </div>
-                <span id="starter-round-badge" class="text-[10px] font-bold px-2.5 py-1 bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 rounded-lg">
-                    Civilian Pick
+                <span id="starter-round-badge" class="shrink-0 text-[10px] font-bold px-2.5 py-1 bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 rounded-lg">
+                    Random Pick
                 </span>
             </div>
 
@@ -320,12 +349,15 @@
                 <div id="game-timer-display" class="text-5xl font-black font-mono text-emerald-400 my-2 tracking-tight">
                     02:00
                 </div>
-                <div class="flex gap-2 mt-3">
-                    <button id="btn-timer-toggle" onclick="toggleTimer()" 
+                <div id="timeup-banner" class="hidden text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-1.5 mt-1">
+                    Time's up! Time to vote.
+                </div>
+                <div id="timer-controls" class="flex gap-2 mt-3">
+                    <button id="btn-timer-toggle" onclick="toggleTimer()"
                             class="px-4 py-2 rounded-xl bg-brand-border/50 hover:bg-brand-border text-xs font-bold flex items-center gap-1.5 transition-all">
                         <i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause
                     </button>
-                    <button onclick="resetTimer()" 
+                    <button onclick="resetTimer()"
                             class="px-4 py-2 rounded-xl bg-brand-border/50 hover:bg-brand-border text-xs font-bold flex items-center gap-1.5 transition-all">
                         <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
                     </button>
@@ -335,7 +367,7 @@
             <!-- Player List Grid -->
             <div class="space-y-2 text-left">
                 <div class="flex justify-between items-center px-1">
-                    <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Active Roster</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Roster</span>
                     <span id="game-impostor-count-badge" class="text-xs text-red-400 font-bold">1 Impostor Hiding</span>
                 </div>
                 <div id="game-players-grid" class="grid grid-cols-2 gap-2">
@@ -344,7 +376,7 @@
             </div>
 
             <!-- Action Button -->
-            <button onclick="startVotingPhase()" 
+            <button onclick="startVotingPhase()"
                     class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-indigo-600 hover:from-red-500 hover:to-indigo-500 text-white font-extrabold text-lg shadow-lg shadow-indigo-600/25 active:scale-95 transition-all flex items-center justify-center gap-2">
                 <i data-lucide="vote" class="w-5 h-5"></i> PROCEED TO VOTING
             </button>
@@ -358,7 +390,7 @@
                 <span class="px-3 py-1 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-semibold rounded-full uppercase tracking-wider">
                     Elimination Phase
                 </span>
-                <h2 id="voting-voter-title" class="text-3xl font-black text-white tracking-tight">
+                <h2 id="voting-voter-title" class="text-3xl font-black text-white tracking-tight break-words">
                     Player Vote
                 </h2>
                 <p class="text-xs text-gray-400">Select who you suspect is an Impostor</p>
@@ -381,7 +413,7 @@
                     SELECT A SUSPECT ABOVE
                 </button>
 
-                <button onclick="selectVoteTarget('skip')" 
+                <button id="btn-skip-vote" onclick="selectVoteTarget('skip')"
                         class="w-full py-2.5 rounded-xl border border-dashed border-gray-600 text-gray-400 font-bold text-xs hover:bg-brand-dark transition-all">
                     SKIP VOTE
                 </button>
@@ -404,26 +436,55 @@
                 <!-- Ejection Result -->
                 <div id="result-ejection-box" class="p-4 bg-brand-dark/80 rounded-2xl border border-brand-border space-y-1">
                     <span class="text-[10px] text-gray-400 uppercase tracking-widest font-bold">Most Voted Player</span>
-                    <h4 id="result-ejected-name" class="text-xl font-black text-white">Player Name</h4>
+                    <h4 id="result-ejected-name" class="text-xl font-black text-white break-words">Player Name</h4>
                     <p id="result-ejected-identity" class="text-xs font-semibold text-red-400">Was an Impostor!</p>
                 </div>
 
-                <!-- Mid-Game Continue Controls vs Final End Controls -->
+                <!-- Vote breakdown -->
+                <div class="space-y-2 text-left">
+                    <span class="text-[10px] text-gray-400 uppercase tracking-widest font-bold block text-center">Vote Breakdown</span>
+                    <div id="result-tally" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Mid-Game Continue Controls -->
                 <div id="midgame-continue-box" class="hidden space-y-3">
                     <div class="p-3 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl text-indigo-300 text-xs">
                         Game is still ongoing! Active players can start the next discussion phase.
                     </div>
-                    <button onclick="continueNextRound()" 
+                    <button onclick="continueNextRound()"
                             class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white text-base shadow-lg shadow-emerald-600/20 active:scale-95 transition-all flex items-center justify-center gap-2">
                         <i data-lucide="play" class="w-5 h-5"></i> CONTINUE TO NEXT ROUND
                     </button>
+                </div>
+
+                <!-- Last-chance guess -->
+                <div id="lastchance-box" class="hidden space-y-3">
+                    <div class="p-4 bg-pink-500/10 border border-pink-500/30 rounded-2xl space-y-1">
+                        <div class="text-pink-300 text-sm font-extrabold flex items-center justify-center gap-2">
+                            <i data-lucide="target" class="w-4 h-4"></i> LAST CHANCE
+                        </div>
+                        <p class="text-xs text-gray-300 leading-snug">
+                            <span id="lastchance-names" class="font-bold text-white"></span>
+                            get one guess at the secret word. Say it out loud &mdash; the group decides if it counts.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="resolveLastChance(true)"
+                                class="py-3.5 rounded-2xl bg-red-600 hover:bg-red-500 font-extrabold text-white text-sm active:scale-95 transition-all">
+                            GUESSED IT
+                        </button>
+                        <button onclick="resolveLastChance(false)"
+                                class="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white text-sm active:scale-95 transition-all">
+                            WRONG GUESS
+                        </button>
+                    </div>
                 </div>
 
                 <div id="game-ended-details-box" class="space-y-5">
                     <!-- Secret Word Reveal -->
                     <div class="bg-brand-dark/70 rounded-2xl p-4 border border-brand-border">
                         <span class="text-[11px] text-gray-400 uppercase tracking-widest font-bold">The Secret Word Was</span>
-                        <h3 id="result-secret-word" class="text-2xl font-black text-emerald-400 tracking-wide mt-1">WORD</h3>
+                        <h3 id="result-secret-word" class="text-2xl font-black text-emerald-400 tracking-wide mt-1 break-words">WORD</h3>
                         <p id="result-category" class="text-xs text-gray-400 mt-0.5">Category: Movies</p>
                     </div>
 
@@ -441,11 +502,11 @@
 
             <!-- Play Again Buttons -->
             <div id="game-over-buttons" class="grid grid-cols-2 gap-3">
-                <button onclick="startGame()" 
+                <button onclick="startGame()"
                         class="py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-extrabold text-white text-base shadow-lg shadow-indigo-600/20 active:scale-95 transition-all flex items-center justify-center gap-2">
                     <i data-lucide="rotate-ccw" class="w-5 h-5"></i> NEXT ROUND
                 </button>
-                <button onclick="showScreen('screen-setup')" 
+                <button onclick="goHome(true)"
                         class="py-4 rounded-2xl bg-brand-border/60 hover:bg-brand-border font-bold text-gray-200 text-base active:scale-95 transition-all flex items-center justify-center gap-2">
                     <i data-lucide="settings" class="w-5 h-5"></i> SETUP
                 </button>
@@ -456,8 +517,13 @@
 
     <!-- Footer -->
     <footer class="p-4 text-center text-xs text-gray-500 border-t border-brand-border/20">
-        <p>Pass-the-Phone Impostor Party Game &bull; Unlocked & Free</p>
+        <p>Pass-the-Phone Impostor Party Game &bull; Unlocked &amp; Free</p>
     </footer>
+
+    <!-- Toast -->
+    <div id="toast" role="status" aria-live="polite"
+         class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-4 opacity-0 pointer-events-none z-[60] px-4 py-2.5 rounded-xl bg-gray-900/95 border border-brand-border text-xs font-semibold text-white shadow-2xl transition-all duration-300 max-w-[90vw] text-center">
+    </div>
 
     <!-- ------------------------------------------------------------- -->
     <!-- MODAL 1: MULTIPLE CATEGORY SELECTOR -->
@@ -471,17 +537,20 @@
                     </h3>
                     <p class="text-[11px] text-gray-400">Choose single or multiple active categories</p>
                 </div>
-                <button onclick="closeCategoryModal()" class="p-1 rounded-lg text-gray-400 hover:text-white">
+                <button onclick="closeCategoryModal()" aria-label="Close" class="p-1 rounded-lg text-gray-400 hover:text-white">
                     <i data-lucide="x" class="w-6 h-6"></i>
                 </button>
             </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <button onclick="toggleSelectAllCats(true)" class="flex-1 py-1.5 bg-brand-border/40 hover:bg-brand-border text-xs font-semibold rounded-lg text-gray-300">
                     Select All
                 </button>
                 <button onclick="toggleSelectAllCats(false)" class="flex-1 py-1.5 bg-brand-border/40 hover:bg-brand-border text-xs font-semibold rounded-lg text-gray-300">
                     Deselect All
+                </button>
+                <button onclick="selectDesiOnly()" class="px-3 py-1.5 bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 text-xs font-semibold rounded-lg border border-orange-500/30">
+                    Desi Only
                 </button>
                 <button onclick="openCustomCatForm()" class="px-3 py-1.5 bg-indigo-600/30 text-indigo-300 hover:bg-indigo-600/50 text-xs font-semibold rounded-lg border border-indigo-500/30 flex items-center gap-1">
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i> Custom
@@ -502,30 +571,36 @@
     <!-- MODAL 2: NEW CUSTOM CATEGORY -->
     <!-- ------------------------------------------------------------- -->
     <div id="modal-custom-cat" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
-        <div class="glass-panel w-full max-w-md rounded-3xl p-5 space-y-4 border border-brand-border shadow-2xl">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-5 space-y-4 border border-brand-border shadow-2xl max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-brand-border/50 pb-3">
                 <h3 class="text-lg font-bold text-white flex items-center gap-2">
                     <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-400"></i> New Custom Category
                 </h3>
-                <button onclick="closeCustomCatForm()" class="p-1 rounded-lg text-gray-400 hover:text-white">
+                <button onclick="closeCustomCatForm()" aria-label="Close" class="p-1 rounded-lg text-gray-400 hover:text-white">
                     <i data-lucide="x" class="w-6 h-6"></i>
                 </button>
             </div>
 
             <div class="space-y-3">
                 <div>
-                    <label class="text-xs font-bold text-gray-300 block mb-1">Category Name</label>
-                    <input type="text" id="custom-cat-name" placeholder="e.g. Inside Jokes, Special Group Words" 
+                    <label for="custom-cat-name" class="text-xs font-bold text-gray-300 block mb-1">Category Name</label>
+                    <input type="text" id="custom-cat-name" placeholder="e.g. Inside Jokes, Special Group Words" maxlength="40"
                            class="w-full px-4 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500">
                 </div>
                 <div>
-                    <label class="text-xs font-bold text-gray-300 block mb-1">Words (Comma Separated, Min 5 words)</label>
-                    <textarea id="custom-cat-words" rows="4" placeholder="Word 1, Word 2, Word 3, Word 4, Word 5..." 
+                    <label for="custom-cat-vibe" class="text-xs font-bold text-gray-300 block mb-1">Impostor Category Hint <span class="font-normal text-gray-500">(optional)</span></label>
+                    <input type="text" id="custom-cat-vibe" placeholder="Vague description impostors will see" maxlength="40"
+                           class="w-full px-4 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="custom-cat-words" class="text-xs font-bold text-gray-300 block mb-1">Words (comma separated, min 5)</label>
+                    <textarea id="custom-cat-words" rows="4" placeholder="Pizza=Cheesy slices, Sushi=Raw fish, Tacos, Ramen=Noodle broth, Burger"
                               class="w-full px-4 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500"></textarea>
+                    <p class="text-[11px] text-gray-500 mt-1 leading-snug">Tip: add a 1&ndash;2 word impostor hint after an <span class="font-mono text-gray-300">=</span> sign (e.g. <span class="font-mono text-gray-300">Sushi=Raw fish</span>). Words without one still get a basic hint.</p>
                 </div>
             </div>
 
-            <button onclick="saveCustomCategory()" 
+            <button onclick="saveCustomCategory()"
                     class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-extrabold text-white text-sm shadow-lg shadow-indigo-600/30 transition-all">
                 SAVE CATEGORY
             </button>
@@ -541,7 +616,7 @@
                 <h3 class="text-lg font-bold text-white flex items-center gap-2">
                     <i data-lucide="book-open" class="w-5 h-5 text-indigo-400"></i> How to Play
                 </h3>
-                <button onclick="closeRuleModal()" class="p-1 rounded-lg text-gray-400 hover:text-white">
+                <button onclick="closeRuleModal()" aria-label="Close" class="p-1 rounded-lg text-gray-400 hover:text-white">
                     <i data-lucide="x" class="w-6 h-6"></i>
                 </button>
             </div>
@@ -549,19 +624,27 @@
             <div class="space-y-3 text-xs text-gray-300 leading-relaxed overflow-y-auto max-h-[60vh] pr-1">
                 <div class="flex items-start gap-3">
                     <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">1</span>
-                    <p><strong class="text-white">Pass the Phone:</strong> Hand the phone around. Each player holds to reveal their role in complete secret.</p>
+                    <p><strong class="text-white">Pass the Phone:</strong> Hand the phone around. Each player swipes up to reveal their role in complete secret, then taps next.</p>
                 </div>
                 <div class="flex items-start gap-3">
                     <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">2</span>
-                    <p><strong class="text-white">The Secret Word:</strong> Civilians get the same word. Impostors receive no word!</p>
+                    <p><strong class="text-white">The Secret Word:</strong> Civilians all get the same word. Impostors get no word &mdash; only a hint (strength is set in Setup).</p>
                 </div>
                 <div class="flex items-start gap-3">
                     <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">3</span>
-                    <p><strong class="text-white">Teammates:</strong> If there are multiple Impostors, they will see each other's names on their secret reveal screen.</p>
+                    <p><strong class="text-white">Teammates:</strong> If there are multiple Impostors, they see each other's names on their secret reveal screen.</p>
                 </div>
                 <div class="flex items-start gap-3">
                     <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">4</span>
-                    <p><strong class="text-white">Bluff & Vote:</strong> Impostors must pretend they know the secret word. When discussion ends, vote out the Impostors!</p>
+                    <p><strong class="text-white">Discuss:</strong> Take turns giving a clue or answering a question about the word. Be specific enough to prove you know it, but vague enough that an impostor can't copy you.</p>
+                </div>
+                <div class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">5</span>
+                    <p><strong class="text-white">Vote:</strong> Everyone votes privately. The most-voted player is ejected. A tie ejects nobody. Impostors win when they equal the civilians in number.</p>
+                </div>
+                <div class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-pink-500/20 text-pink-400 flex items-center justify-center font-bold text-xs shrink-0">6</span>
+                    <p><strong class="text-white">Last Chance:</strong> If enabled, when the final impostor is caught they get one guess at the word. A correct guess steals the win!</p>
                 </div>
             </div>
 
@@ -573,53 +656,380 @@
 
     <!-- JavaScript Core & Data Engine -->
     <script>
-        // Data Structures & Game State
+        'use strict';
+
+        const $ = (id) => document.getElementById(id);
+
+        // ---------------------------------------------------------------
+        // Constants
+        // ---------------------------------------------------------------
+        const STORAGE_KEY = 'impostor_settings_v2';
+        const CUSTOM_CATS_KEY = 'impostor_custom_cats';
+        const MAX_PLAYERS = 15;
+        const MIN_PLAYERS = 3;
+        const DEFAULT_PLAYERS = ["Arush", "Rayyan", "Manshat", "Shivnandan", "Adarsh", "Sultanat", "Inshira", "Aradhya"];
+
+        const HINT_LEVELS = [
+            { id: 'off',      label: 'Off',      desc: 'No help – pure bluffing' },
+            { id: 'light',    label: 'Light',    desc: 'Category vibe only' },
+            { id: 'standard', label: 'Standard', desc: 'Vibe + a related clue' },
+            { id: 'strong',   label: 'Strong',   desc: '+ word length & first letter' }
+        ];
+
+        const BLUFF_TIPS = [
+            "Don't be the first to get specific – let others commit first.",
+            "Echo what the last player said, but in your own words.",
+            "A vague agreement beats a wrong detail.",
+            "Answer a question with a question when you can.",
+            "Watch who hesitates – civilians know the word too.",
+            "Pick a detail that fits many answers, not just one.",
+            "Stay relaxed. Over-explaining is a giveaway.",
+            "If accused, point out a detail someone else got wrong."
+        ];
+
+        // ---------------------------------------------------------------
+        // Game state
+        // ---------------------------------------------------------------
         const gameState = {
-            playerNames: ["Arush", "rayyan", "manshat", "shivnandan", "Adarsh", "Sultanat", "Inshira", "Aradhya"],
+            playerNames: [...DEFAULT_PLAYERS],
             selectedCatIds: [],
+            knownCatIds: null,
+            hadSavedSettings: false,
             impostorCount: 1,
             timerMinutes: 2,
+            hintLevel: 'standard',
+            lastChance: true,
             usedWords: new Set(),
-            
+
             // Runtime round variables
+            inGame: false,
             players: [],
             currentPassIndex: 0,
             currentWord: "",
+            currentWordHint: "",
             categoryName: "",
-            currentSubHint: "",
-            timerRemainingSec: 0,
+            categoryVibe: "",
+            timerEndAt: 0,
+            timerRemainingMs: 0,
             timerInterval: null,
             timerIsPaused: false,
+            timerFinished: false,
             votes: {},
             votingVoterIdx: 0,
             selectedVoteTarget: null,
             roundNumber: 1,
             startingPlayerName: "",
-            
-            // Drag reveal state
-            touchStartY: 0,
-            isRevealed: false
+            isRevealed: false,
+            revealToken: 0,
+            pending: null
         };
 
-        // Built-in Database Generator with Sub-Category Hints for Impostors
-        function buildCategories() {
-            return [
-                { id: "cat_1", name: "Hollywood Blockbusters", hint: "Cinema / Movies", words: ["Inception", "Titanic", "Avatar", "Interstellar", "The Dark Knight", "Pulp Fiction", "The Matrix", "Gladiator", "Avengers Endgame", "Jurassic Park", "Star Wars", "Harry Potter", "Spider-Man", "Fight Club", "Forrest Gump", "The Godfather", "Jaws", "Frozen", "Oppenheimer", "Barbie", "Shrek", "The Lion King", "Finding Nemo", "Back to the Future", "Alien", "Terminator", "Toy Story", "Up", "Coco", "Goodfellas", "Scarface", "Schindler's List", "Braveheart", "Die Hard", "The Prestige", "Whiplash", "La La Land", "Joker", "Black Panther", "Dune", "Casino Royale", "Mad Max Fury Road", "Monsters Inc", "Ratatouille", "WALL-E", "The Truman Show", "Inglourious Basterds", "Django Unchained", "The Social Network", "Parasite"] },
-                { id: "cat_2", name: "Bollywood Movies", hint: "Indian Cinema / Dramas & Action", words: ["Sholay", "Dilwale Dulhania Le Jayenge", "3 Idiots", "Lagaan", "Dangal", "PK", "Bahubali", "RRR", "Jawan", "Pathaan", "Gangs of Wasseypur", "Zindagi Na Milegi Dobara", "Queen", "Chak De India", "Taare Zameen Par", "Swades", "Andhadhun", "KGF", "Pushpa", "Stree", "Barfi", "Ye Jawaani Hai Deewani", "Gully Boy", "Drishyam", "Devdas", "Munna Bhai M.B.B.S.", "Hera Pheri", "Golmaal", "Jab We Met", "Kabir Singh", "Om Shanti Om", "Bajrangi Bhaijaan", "Sultan", "War", "Brahmastra", "Animal", "Kantara", "Tumbbad", "Uri The Surgical Strike", "Article 15", "Rockstar", "Haider", "Special 26", "Delhi Belly", "Welcome", "Dhamaal", "Bhool Bhulaiyaa", "Super 30", "Badhaai Ho", "Vicky Donor"] },
-                { id: "cat_3", name: "Popular Global Dishes", hint: "International Food & Cuisine", words: ["Pizza", "Burger", "Sushi", "Ramen", "Tacos", "Pasta Carbonara", "Paella", "Dim Sum", "Pad Thai", "Poutine", "Croissant", "Falafel", "Kebab", "Shawarma", "Burrito", "Churros", "Pho", "Fish and Chips", "Doner Kebab", "Pierogi", "Kimchi", "Bao Buns", "Cannoli", "Crepes", "Fondue", "Satay", "Ceviche", "Quesadilla", "Lasagna", "Calzone", "Gnocchi", "Macarons", "Tiramisu", "Chow Mein", "Spring Rolls", "Tamales", "Risotto", "Hummus", "Chicken Tikka", "Goulash", "Enchiladas", "Fajitas", "Miso Soup", "Waffles", "Hot Dog", "French Fries", "Clam Chowder", "Beef Wellington", "Pancakes", "BBQ Ribs"] },
-                { id: "cat_4", name: "Indian Street Foods", hint: "Spicy Snacks & Local Street Eats", words: ["Samosa", "Pani Puri", "Pav Bhaji", "Vada Pav", "Chole Bhature", "Bhel Puri", "Aloo Tikki", "Kachori", "Dosa", "Idli", "Momos", "Kathi Roll", "Jalebi", "Rabri", "Gulab Jamun", "Dahi Puri", "Sev Puri", "Dhokla", "Khandvi", "Mirchi Bada", "Papdi Chaat", "Dahi Vada", "Egg Roll", "Chicken Roll", "Kulfi", "Lassi", "Falooda", "Bread Pakora", "Samosa Chaat", "Seekh Kebab", "Tandoori Chicken", "Fish Fry", "Paneer Tikka", "Malai Chaap", "Golgappa", "Raj Kachori", "Mirchi Pakoda", "Misal Pav", "Kanda Bhajji", "Bedmi Puri", "Ram Ladoo", "Sabudana Vada", "Ragda Pattice", "Bhutta", "Frankie", "Chowmein", "Aloo Chaat", "Poha", "Upma", "Meda Vada"] },
-                { id: "cat_5", name: "Tech & Social Apps", hint: "Digital Platforms & Tech Brands", words: ["Google", "Apple", "Microsoft", "Amazon", "Meta", "Tesla", "NVIDIA", "Samsung", "Sony", "Intel", "AMD", "IBM", "Adobe", "Netflix", "Spotify", "Uber", "Airbnb", "PayPal", "Shopify", "Twitter X", "Snapchat", "TikTok", "YouTube", "Instagram", "WhatsApp", "Telegram", "LinkedIn", "Reddit", "Pinterest", "Discord", "Twitch", "Zoom", "Slack", "Notion", "ChatGPT", "Subway Surfers", "Candy Crush", "Duolingo", "Canva", "Tinder", "Swiggy", "Zomato", "Paytm", "PhonePe", "Truecaller", "Strava", "Dropbox", "Google Maps", "OpenAI", "GeeksforGeeks"] },
-                { id: "cat_6", name: "Video Games", hint: "Gaming Titles & Interactive Media", words: ["Minecraft", "Grand Theft Auto V", "Fortnite", "Call of Duty", "League of Legends", "Valorant", "Counter-Strike", "PUBG Mobile", "FIFA EA FC", "The Witcher 3", "Elden Ring", "God of War", "Red Dead Redemption", "Apex Legends", "Overwatch", "Dota 2", "Clash of Clans", "Among Us", "Cyberpunk 2077", "Roblox", "Super Mario Bros", "The Legend of Zelda", "Pokemon", "Assassin's Creed", "Tekken", "Street Fighter", "Mortal Kombat", "Fall Guys", "Rocket League", "Dark Souls", "Resident Evil", "Halo", "Spider-Man", "Valorant", "Subway Surfers", "Brawl Stars", "Genshin Impact", "Free Fire", "World of Warcraft", "Starcraft", "Uncharted", "The Last of Us", "Hollow Knight", "Terraria", "Stardew Valley", "Doom", "Borderlands", "Monster Hunter", "Horizon Zero Dawn", "Final Fantasy"] },
-                { id: "cat_7", name: "Indian Cities", hint: "Geographic Destinations & Urban Hubs", words: ["Mumbai", "Delhi", "Bengaluru", "Kolkata", "Chennai", "Hyderabad", "Ahmedabad", "Pune", "Jaipur", "Surat", "Lucknow", "Kanpur", "Nagpur", "Indore", "Thane", "Bhopal", "Visakhapatnam", "Vadodara", "Firozabad", "Ludhiana", "Rajkot", "Agra", "Siliguri", "Nashik", "Faridabad", "Patna", "Meerut", "Kalyan", "Varanasi", "Srinagar", "Dhanbad", "Amritsar", "Navi Mumbai", "Allahabad Prayagraj", "Ranchi", "Howrah", "Coimbatore", "Jabalpur", "Gwalior", "Vijayawada", "Jodhpur", "Madurai", "Raipur", "Kota", "Guwahati", "Chandigarh", "Solapur", "Bareilly", "Moradabad", "Mysore"] },
-                { id: "cat_8", name: "Animals & Wildlife", hint: "Living Creatures & Wildlife", words: ["Lion", "Tiger", "African Elephant", "Cheetah", "Leopard", "Snow Leopard", "Jaguar", "Grizzly Bear", "Polar Bear", "Panda", "Giraffe", "Zebra", "Hippopotamus", "Rhinoceros", "Gorilla", "Chimpanzee", "Kangaroo", "Koala", "Wolf", "Red Fox", "Hyena", "Crocodile", "Alligator", "Komodo Dragon", "King Cobra", "Great White Shark", "Killer Whale Orca", "Dolphin", "Octopus", "Bald Eagle", "Peregrine Falcon", "Owl", "Flamingo", "Peacock", "Penguin", "Walrus", "Sea Otter", "Beaver", "Platypus", "Sloth", "Camel", "Llama", "Chameleon", "Python", "Tarantula", "Vulture", "Hyena", "Wild Boar", "Black Panther", "Moose"] },
-                { id: "cat_9", name: "Superheroes & Villains", hint: "Comic Book & Heroic Characters", words: ["Spider-Man", "Iron Man", "Batman", "Superman", "Thor", "Captain America", "Wolverine", "Hulk", "Wonder Woman", "Black Panther", "Doctor Strange", "Deadpool", "Thanos", "The Joker", "Loki", "Venom", "Green Goblin", "Magneto", "Darth Vader", "Aquaman", "Flash", "Green Lantern", "Daredevil", "Punisher", "Hawkeye", "Black Widow", "Scarlet Witch", "Vision", "Ant-Man", "Doctor Doom", "Lex Luthor", "Penguin", "Riddler", "Two-Face", "Catwoman", "Harley Quinn", "Bane", "Doctor Octopus", "Mystique", "Professor X", "Cyclops", "Storm", "Groot", "Rocket Raccoon", "Star-Lord", "Shazam", "Supergirl", "Robin", "Nightwing", "Ultron"] },
-                { id: "cat_10", name: "Anime & Cartoons", hint: "Animated Series & Shows", words: ["Naruto", "Dragon Ball Z", "One Piece", "Attack on Titan", "Demon Slayer", "Death Note", "My Hero Academia", "Jujutsu Kaisen", "Pokemon", "Bleach", "Fullmetal Alchemist", "Hunter x Hunter", "Tokyo Ghoul", "Chainsaw Man", "Tom and Jerry", "Looney Tunes", "SpongeBob SquarePants", "Phineas and Ferb", "Ben 10", "Powerpuff Girls", "Scooby-Doo", "Doraemon", "Shin-chan", "Oswald", "Noddy", "Courage the Cowardly Dog", "Dexter's Laboratory", "Samurai Jack", "The Simpsons", "Family Guy", "Rick and Morty", "Adventure Time", "Gravity Falls", "Avatar The Last Airbender", "Teen Titans", "Danny Phantom", "Chowder", "Johnny Bravo", "Transformers", "Teenage Mutant Ninja Turtles", "Garfield", "Mickey Mouse", "Donald Duck", "Popeye", "Peppa Pig", "Mr. Bean", "Oggy and the Cockroaches", "Miraculous Ladybug", "Beyblade", "Digimon"] },
-                { id: "cat_11", name: "World Landmarks", hint: "Monuments & Famous Locations", words: ["Taj Mahal", "Eiffel Tower", "Great Wall of China", "Colosseum", "Statue of Liberty", "Machu Picchu", "Petra", "Pyramids of Giza", "Burj Khalifa", "Big Ben", "Christ the Redeemer", "Sydney Opera House", "Mount Everest", "Niagara Falls", "Grand Canyon", "Golden Gate Bridge", "Leaning Tower of Pisa", "Acropolis of Athens", "Louvre Museum", "Stonehenge", "Mount Fuji", "Angkor Wat", "Sagrada Familia", "Times Square", "Buckingham Palace", "St Peter's Basilica", "Forbidden City", "Chichen Itza", "Victoria Falls", "Grand Palace Bangkok", "Hagia Sophia", "Brandenburg Gate", "Neuschwanstein Castle", "Tower of London", "Central Park", "Hollywood Sign", "Kizhi Pogost", "Mount Rushmore", "St Basil's Cathedral", "Disneyland", "Red Square", "Panama Canal", "Alhambra", "Verdon Gorge", "Sears Tower", "Marina Bay Sands", "Lotus Temple", "Gateway of India", "Qutub Minar", "Hawa Mahal"] },
-                { id: "cat_12", name: "Household Objects", hint: "Indoor Appliances & Daily Items", words: ["Refrigerator", "Microwave", "Washing Machine", "Television", "Air Conditioner", "Ceiling Fan", "Vacuum Cleaner", "Toaster", "Blender", "Coffee Maker", "Electric Kettle", "Hair Dryer", "Ironing Board", "Sofa", "Dining Table", "Wardrobe", "Bookshelf", "Bed Mattress", "Pillow", "Wall Clock", "Desk Lamp", "Mirror", "Curtains", "Trash Can", "Laundry Basket", "Toothbrush", "Bath Towel", "Shampoo Bottle", "Soap Dispenser", "Frying Pan", "Pressure Cooker", "Cutting Board", "Chef Knife", "Water Bottle", "Coffee Mug", "Plate", "Fork and Spoon", "Window Blinds", "Extension Cord", "Power Bank", "Door Mat", "Ceiling Light", "Key Rack", "Shoe Rack", "Bucket", "Mop", "Broom", "Dustpan", "Hanger", "Alarm Clock"] }
-            ];
+        // ---------------------------------------------------------------
+        // Built-in word database.
+        // Format: "Word|Hint". The hint is a 1-2 word association shown to
+        // impostors. It is deliberately indirect: enough to bluff with, not
+        // enough to name the word outright.
+        // ---------------------------------------------------------------
+        const BUILT_IN_CATEGORIES = [
+            { id: "cat_1", name: "Hollywood Blockbusters", vibe: "Cinema / Movies", words: [
+                "Inception|Dreams", "Titanic|Doomed romance", "Avatar|Blue aliens", "Interstellar|Black hole", "The Dark Knight|Gotham chaos",
+                "Pulp Fiction|Tarantino", "The Matrix|Red pill", "Gladiator|Roman arena", "Avengers Endgame|Time heist", "Jurassic Park|Cloned dinosaurs",
+                "Star Wars|Galaxy far away", "Harry Potter|Wizard school", "Spider-Man|Radioactive bite", "Fight Club|First rule", "Forrest Gump|Box of chocolates",
+                "The Godfather|Offer refused", "Jaws|Beach panic", "Frozen|Snow sisters", "Oppenheimer|Atomic bomb", "Barbie|Pink dream house",
+                "Shrek|Green ogre", "The Lion King|Circle of life", "Finding Nemo|Lost clownfish", "Back to the Future|Time-travel car", "Alien|Space horror",
+                "Terminator|Killer robot", "Toy Story|Cowboy and spaceman", "Up|Balloon house", "Coco|Day of Dead", "Fast and Furious|Family and cars",
+                "Mission Impossible|Self-destructing tape", "Pirates of the Caribbean|Black Pearl", "Kung Fu Panda|Dumpling warrior", "Die Hard|Christmas skyscraper", "Ice Age|Acorn chaser",
+                "The Jungle Book|Man-cub", "La La Land|LA musical", "Joker|Stairs dance", "Black Panther|Hidden kingdom", "Dune|Desert spice",
+                "Despicable Me|Yellow henchmen", "Mad Max Fury Road|Desert chase", "Monsters Inc|Scream power", "Ratatouille|Cooking rat", "WALL-E|Lonely robot",
+                "The Truman Show|Fake reality", "Madagascar|Zoo escape", "Home Alone|Booby traps", "The Social Network|Dorm startup", "Parasite|Rich versus poor"
+            ] },
+            { id: "cat_2", desi: true, name: "Bollywood Movies", vibe: "Indian Cinema / Dramas & Action", words: [
+                "Sholay|Dacoit drama", "Dilwale Dulhania Le Jayenge|Mustard fields", "3 Idiots|Engineering college", "Lagaan|Cricket vs tax", "Dangal|Wrestling sisters",
+                "PK|Alien questions", "Bahubali|Epic kingdom", "RRR|Two revolutionaries", "Jawan|Vigilante hero", "Pathaan|Spy thriller",
+                "Gangs of Wasseypur|Coal mafia", "Zindagi Na Milegi Dobara|Spain road trip", "Queen|Solo honeymoon", "Chak De India|Hockey team", "Taare Zameen Par|Dyslexic child",
+                "Swades|NASA engineer", "Andhadhun|Blind pianist", "KGF|Gold mine", "Pushpa|Red sandalwood", "Stree|Haunted town",
+                "Barfi|Silent romance", "Ye Jawaani Hai Deewani|Manali trek", "Gully Boy|Street rapper", "Drishyam|Perfect alibi", "Devdas|Tragic lover",
+                "Munna Bhai M.B.B.S.|Fake doctor", "Hera Pheri|Rented room", "Golmaal|Prank comedy", "Jab We Met|Train romance", "Kabir Singh|Angry surgeon",
+                "Om Shanti Om|Reincarnation", "Bajrangi Bhaijaan|Lost girl", "Sultan|Wrestler comeback", "War|Spy rivals", "Brahmastra|Astra powers",
+                "Animal|Father-son rage", "Kantara|Forest deity", "Tumbbad|Cursed gold", "Uri The Surgical Strike|Army raid", "Article 15|Caste crime",
+                "Rockstar|Heartbreak guitarist", "Haider|Kashmir Hamlet", "Special 26|Fake raids", "Delhi Belly|Crude comedy", "Welcome|Mafia comedy",
+                "Dhamaal|Treasure hunt", "Bhool Bhulaiyaa|Haunted mansion", "Super 30|Math teacher", "Badhaai Ho|Late pregnancy", "Vicky Donor|Fertility comedy"
+            ] },
+            { id: "cat_3", name: "Popular Global Dishes", vibe: "International Food & Cuisine", words: [
+                "Pizza|Cheesy slices", "Burger|Stacked bun", "Sushi|Raw fish", "Ramen|Noodle broth", "Tacos|Folded tortilla",
+                "Pasta Carbonara|Egg and bacon", "Paella|Spanish rice", "Dim Sum|Bamboo steamers", "Pad Thai|Street noodles", "Poutine|Gravy curds",
+                "Croissant|Buttery crescent", "Falafel|Fried chickpeas", "Kebab|Grilled skewer", "Shawarma|Rotating spit", "Burrito|Wrapped Mexican",
+                "Churros|Cinnamon sticks", "Pho|Vietnamese soup", "Fish and Chips|British takeaway", "Doner Kebab|Turkish spit", "Pierogi|Polish dumplings",
+                "Kimchi|Fermented cabbage", "Bao Buns|Steamed pillows", "Cannoli|Sicilian pastry", "Crepes|Thin pancakes", "Fondue|Melted dipping",
+                "Satay|Peanut skewers", "Ceviche|Citrus-cured fish", "Quesadilla|Griddled cheese", "Lasagna|Layered bake", "Calzone|Folded pizza",
+                "Gnocchi|Potato dumplings", "Macarons|Pastel sandwiches", "Tiramisu|Coffee dessert", "Chow Mein|Stir-fried noodles", "Spring Rolls|Crispy wrappers",
+                "Tamales|Corn husk", "Risotto|Creamy rice", "Hummus|Chickpea dip", "Chicken Tikka|Tandoor-grilled", "Goulash|Hungarian stew",
+                "Enchiladas|Sauce-covered rolls", "Fajitas|Sizzling platter", "Miso Soup|Fermented soybean", "Waffles|Grid pancakes", "Hot Dog|Mustard sausage",
+                "French Fries|Fried potato sticks", "Clam Chowder|Creamy seafood", "Beef Wellington|Pastry-wrapped", "Pancakes|Syrup stack", "BBQ Ribs|Slow smoked"
+            ] },
+            { id: "cat_4", desi: true, name: "Indian Street Foods", vibe: "Spicy Snacks & Local Street Eats", words: [
+                "Samosa|Triangle pastry", "Pani Puri|Tangy water", "Pav Bhaji|Buttered mash", "Vada Pav|Mumbai burger", "Chole Bhature|Fluffy bread",
+                "Bhel Puri|Puffed rice mix", "Aloo Tikki|Potato patty", "Kachori|Stuffed fried", "Dosa|Crispy crepe", "Idli|Steamed cakes",
+                "Momos|Steamed dumplings", "Kathi Roll|Wrapped skewer", "Jalebi|Syrup spirals", "Rabri|Thickened milk", "Gulab Jamun|Syrupy balls",
+                "Dahi Puri|Yogurt crunch", "Sev Puri|Crispy topped", "Dhokla|Gujarati steamed", "Khandvi|Rolled gram flour", "Mirchi Bada|Stuffed chili",
+                "Papdi Chaat|Crisp wafers", "Dahi Vada|Soaked lentil", "Egg Roll|Omelette wrap", "Chicken Roll|Spiced wrap", "Kulfi|Dense ice cream",
+                "Lassi|Yogurt drink", "Falooda|Rose dessert", "Bread Pakora|Battered sandwich", "Samosa Chaat|Crushed and topped", "Seekh Kebab|Minced skewer",
+                "Tandoori Chicken|Clay oven", "Fish Fry|Spiced crispy", "Paneer Tikka|Marinated cubes", "Malai Chaap|Creamy soy", "Golgappa|Hollow shells",
+                "Raj Kachori|Giant shell", "Mirchi Pakoda|Fiery fritter", "Misal Pav|Sprouts curry", "Kanda Bhajji|Rainy-day fritters", "Bedmi Puri|Morning breakfast",
+                "Ram Ladoo|Moong fritters", "Sabudana Vada|Fasting snack", "Ragda Pattice|Peas curry", "Bhutta|Roasted corn", "Frankie|Spicy roll",
+                "Chowmein|Desi noodles", "Aloo Chaat|Tangy potatoes", "Poha|Flattened rice", "Upma|Semolina breakfast", "Meda Vada|Donut-shaped"
+            ] },
+            { id: "cat_5", name: "Tech & Social Apps", vibe: "Digital Platforms & Tech Brands", words: [
+                "Google|Search", "Apple|Cupertino", "Microsoft|Windows", "Amazon|Prime", "Meta|Facebook parent",
+                "Tesla|Electric cars", "NVIDIA|Graphics chips", "Samsung|Galaxy", "Jio|Free data revolution", "Myntra|Fashion sale",
+                "Flipkart|Big Billion Days", "Ola|Cab and scooters", "PhysicsWallah|Budget coaching", "Netflix|Streaming", "Spotify|Green music",
+                "Uber|Ride hailing", "Nykaa|Beauty shopping", "PayPal|Online payments", "Meesho|Reseller shopping", "Twitter X|Short posts",
+                "Snapchat|Vanishing photos", "TikTok|Short videos", "YouTube|Creators", "Instagram|Photo sharing", "WhatsApp|Chat",
+                "Telegram|Channels", "LinkedIn|Professional network", "Reddit|Upvotes", "CRED|Bill-pay rewards", "Discord|Servers",
+                "Twitch|Live streams", "Zoom|Video calls", "IRCTC|Train tickets", "Zerodha|Stock broker", "ChatGPT|AI chatbot",
+                "Figma|Interface design", "Candy Crush|Match-three", "Duolingo|Language owl", "Canva|Easy design", "Tinder|Swipe right",
+                "Swiggy|Food delivery", "Zomato|Restaurant reviews", "Paytm|UPI wallet", "PhonePe|UPI payments", "Truecaller|Caller ID",
+                "ShareChat|Regional social", "Hotstar|Cricket streaming", "Google Maps|Navigation", "OpenAI|AI lab", "GeeksforGeeks|Coding tutorials"
+            ] },
+            { id: "cat_6", name: "Video Games", vibe: "Gaming Titles & Interactive Media", words: [
+                "Minecraft|Blocky crafting", "Grand Theft Auto V|Open-world crime", "Fortnite|Battle royale", "Call of Duty|Military shooter", "League of Legends|MOBA lanes",
+                "Valorant|Agent shooter", "Counter-Strike|Bomb defusal", "PUBG Mobile|Last squad standing", "FIFA EA FC|Football sim", "The Witcher 3|Monster hunter",
+                "Elden Ring|Open-world souls", "God of War|Norse father", "Red Dead Redemption|Wild West", "Apex Legends|Legend shooter", "Overwatch|Hero shooter",
+                "Hill Climb Racing|Stunt jeep", "Clash of Clans|Village raids", "Among Us|Spaceship traitors", "Cyberpunk 2077|Neon dystopia", "Roblox|User-made worlds",
+                "Super Mario Bros|Plumber platformer", "The Legend of Zelda|Hyrule hero", "Pokemon|Catch creatures", "Assassin's Creed|Hidden blade", "Tekken|Iron fist",
+                "Street Fighter|Hadouken", "Mortal Kombat|Fatalities", "Fall Guys|Jelly bean race", "Rocket League|Cars football", "Dark Souls|Punishing difficulty",
+                "Resident Evil|Zombie mansion", "Halo|Master Chief", "Spider-Man|Web-swinging NYC", "Skyrim|Dragonborn", "Subway Surfers|Rail runner",
+                "Brawl Stars|Supercell shooter", "Genshin Impact|Anime gacha", "Free Fire|Mobile royale", "World of Warcraft|Azeroth", "Contra|Two-player commando",
+                "Mini Militia|Doodle shooter", "The Last of Us|Fungal apocalypse", "BGMI|Indian battle royale", "Ludo King|Dice rivalry", "Carrom Pool|Striker and coins",
+                "Snake|Nokia classic", "Road Rash|Bike brawler", "Need for Speed Most Wanted|Blacklist racers", "Temple Run|Idol thief", "GTA Vice City|Pastel crime"
+            ] },
+            { id: "cat_7", desi: true, name: "Indian Cities", vibe: "Geographic Destinations & Urban Hubs", words: [
+                "Mumbai|Bollywood hub", "Delhi|National capital", "Bengaluru|Tech hub", "Kolkata|City of Joy", "Chennai|Marina beach",
+                "Hyderabad|Biryani city", "Ahmedabad|Sabarmati riverfront", "Pune|Student city", "Jaipur|Pink city", "Surat|Diamond hub",
+                "Lucknow|Nawabi city", "Kanpur|Leather industry", "Nagpur|Orange city", "Indore|Cleanest city", "Thane|Lakes",
+                "Bhopal|City of lakes", "Visakhapatnam|Port city", "Vadodara|Maharaja palace", "Firozabad|Glass bangles", "Ludhiana|Hosiery hub",
+                "Rajkot|Kathiawar", "Agra|Mughal monuments", "Siliguri|Darjeeling gateway", "Nashik|Wine capital", "Faridabad|Delhi neighbour",
+                "Patna|Ganges capital", "Meerut|Sports goods", "Kalyan|Mumbai suburb", "Varanasi|Ghats", "Srinagar|Dal Lake",
+                "Dhanbad|Coal capital", "Amritsar|Golden Temple", "Navi Mumbai|Planned township", "Allahabad Prayagraj|Kumbh Mela", "Ranchi|Waterfalls",
+                "Howrah|Iconic bridge", "Coimbatore|Manchester of South", "Jabalpur|Marble rocks", "Gwalior|Hilltop fort", "Vijayawada|Krishna river",
+                "Jodhpur|Blue city", "Madurai|Meenakshi temple", "Raipur|Steel hub", "Kota|Coaching hub", "Guwahati|Brahmaputra",
+                "Chandigarh|Planned capital", "Solapur|Bedsheets", "Bareilly|Jhumka city", "Moradabad|Brass city", "Mysore|Palace city"
+            ] },
+            { id: "cat_8", name: "Animals & Wildlife", vibe: "Living Creatures & Wildlife", words: [
+                "Lion|King of jungle", "Tiger|Orange stripes", "African Elephant|Savanna giant", "Cheetah|Fastest sprinter", "Leopard|Spotted climber",
+                "Snow Leopard|Mountain ghost", "Jaguar|Rainforest hunter", "Grizzly Bear|North American", "Polar Bear|Arctic white", "Panda|Bamboo muncher",
+                "Giraffe|Tallest", "Zebra|Striped herd", "Hippopotamus|River bulk", "Rhinoceros|Horned tank", "Gorilla|Silverback",
+                "Chimpanzee|Close relative", "Kangaroo|Pouch hopper", "Koala|Eucalyptus", "Wolf|Howling pack", "Red Fox|Cunning",
+                "Hyena|Laughing scavenger", "Crocodile|Snapping jaws", "Alligator|Swamp lurker", "Komodo Dragon|Giant lizard", "King Cobra|Hooded snake",
+                "Great White Shark|Ocean predator", "Killer Whale Orca|Pod hunter", "Dolphin|Playful swimmer", "Octopus|Eight arms", "Bald Eagle|National bird",
+                "Peregrine Falcon|Fastest diver", "Owl|Night hunter", "Flamingo|Pink wader", "Peacock|Fan tail", "Penguin|Flightless",
+                "Walrus|Tusks", "Sea Otter|Floating tool-user", "Beaver|Dam builder", "Platypus|Egg-laying mammal", "Sloth|Slowest",
+                "Camel|Desert humps", "Llama|Andean", "Chameleon|Colour changer", "Python|Constrictor", "Tarantula|Hairy spider",
+                "Vulture|Carrion", "Wild Boar|Tusked forager", "Red Panda|Tree-dweller", "Moose|Antlered giant", "Meerkat|Sentry duty"
+            ] },
+            { id: "cat_9", name: "Superheroes & Villains", vibe: "Comic Book & Heroic Characters", words: [
+                "Spider-Man|Queens teenager", "Iron Man|Arc reactor", "Batman|Gotham vigilante", "Superman|Last Kryptonian", "Thor|Norse thunder",
+                "Captain America|Super soldier", "Wolverine|Adamantium claws", "Hulk|Gamma rage", "Wonder Woman|Amazon princess", "Black Panther|Wakanda king",
+                "Doctor Strange|Sorcerer Supreme", "Deadpool|Merc with mouth", "Thanos|Infinity snap", "The Joker|Clown prince", "Loki|God of mischief",
+                "Venom|Alien symbiote", "Green Goblin|Pumpkin bombs", "Magneto|Metal master", "Darth Vader|Breathing mask", "Aquaman|Atlantean king",
+                "Flash|Speedster", "Green Lantern|Power ring", "Daredevil|Blind lawyer", "Punisher|Skull vigilante", "Hawkeye|Master archer",
+                "Black Widow|Red Room spy", "Scarlet Witch|Chaos magic", "Vision|Synthetic android", "Ant-Man|Shrinking suit", "Doctor Doom|Latverian ruler",
+                "Lex Luthor|Bald billionaire", "Penguin|Umbrella mobster", "Riddler|Question marks", "Two-Face|Coin flip", "Catwoman|Cat burglar",
+                "Harley Quinn|Jester sidekick", "Bane|Venom steroids", "Doctor Octopus|Mechanical arms", "Mystique|Shapeshifter", "Professor X|Mind reader",
+                "Cyclops|Optic blast", "Storm|Weather control", "Groot|Talking tree", "Rocket Raccoon|Gun-toting rodent", "Star-Lord|Walkman outlaw",
+                "Shazam|Magic word", "Supergirl|Kryptonian cousin", "Robin|Boy wonder", "Nightwing|Ex-sidekick", "Ultron|Rogue AI"
+            ] },
+            { id: "cat_10", name: "Anime & Cartoons", vibe: "Animated Series & Shows", words: [
+                "Naruto|Hidden Leaf", "Dragon Ball Z|Saiyan power", "One Piece|Pirate treasure", "Attack on Titan|Walled humanity", "Demon Slayer|Sword breathing",
+                "Death Note|Shinigami book", "My Hero Academia|Quirks", "Jujutsu Kaisen|Cursed energy", "Pokemon|Pocket monsters", "Bleach|Soul reapers",
+                "Fullmetal Alchemist|Equivalent exchange", "Hunter x Hunter|Licensed adventurers", "Tokyo Ghoul|Flesh eaters", "Chainsaw Man|Devil hunter", "Tom and Jerry|Cat-mouse chase",
+                "Looney Tunes|Zany classics", "SpongeBob SquarePants|Undersea pineapple", "Phineas and Ferb|Summer vacation", "Ben 10|Alien watch", "Powerpuff Girls|Sugar and spice",
+                "Scooby-Doo|Mystery gang", "Doraemon|Robot cat", "Shin-chan|Mischievous kid", "Oswald|Gentle octopus", "Noddy|Toyland",
+                "Courage the Cowardly Dog|Scared pup", "Dexter's Laboratory|Secret lab", "Samurai Jack|Time-lost warrior", "The Simpsons|Springfield", "Family Guy|Quahog",
+                "Rick and Morty|Mad scientist", "Adventure Time|Land of Ooo", "Gravity Falls|Mystery shack", "Avatar The Last Airbender|Four nations", "Teen Titans|Five heroes",
+                "Danny Phantom|Half-ghost", "Chowder|Apprentice chef", "Johnny Bravo|Pompadour", "Transformers|Robots in disguise", "Teenage Mutant Ninja Turtles|Sewer heroes",
+                "Garfield|Lasagna lover", "Mickey Mouse|Clubhouse", "Donald Duck|Short-tempered", "Popeye|Spinach strength", "Peppa Pig|Muddy puddles",
+                "Mr. Bean|Silent comedy", "Oggy and the Cockroaches|Cat vs bugs", "Miraculous Ladybug|Paris heroes", "Beyblade|Spinning tops", "Digimon|Digital monsters"
+            ] },
+            { id: "cat_11", name: "World Landmarks", vibe: "Monuments & Famous Locations", words: [
+                "Palm Jumeirah|Artificial island", "Eiffel Tower|Iron lattice", "Great Wall of China|Ancient fortification", "Colosseum|Gladiator arena", "Statue of Liberty|Torch lady",
+                "Machu Picchu|Lost Inca", "Petra|Rose city", "Pyramids of Giza|Pharaoh tombs", "Burj Khalifa|World's tallest", "Big Ben|Clock chimes",
+                "Christ the Redeemer|Open arms", "Sydney Opera House|Harbour sails", "Mount Everest|Roof of world", "Niagara Falls|Thundering cascade", "Grand Canyon|Colorado carve",
+                "Golden Gate Bridge|Orange suspension", "Leaning Tower of Pisa|Italian tilt", "Acropolis of Athens|Parthenon hill", "Louvre Museum|Glass pyramid", "Stonehenge|Standing stones",
+                "Mount Fuji|Sacred volcano", "Angkor Wat|Khmer temple", "Sagrada Familia|Gaudi basilica", "Times Square|Ball drop", "Buckingham Palace|Royal guards",
+                "St Peter's Basilica|Vatican dome", "Forbidden City|Imperial palace", "Chichen Itza|Mayan pyramid", "Victoria Falls|Zambezi cascade", "Grand Palace Bangkok|Golden spires",
+                "Hagia Sophia|Domed mosque", "Brandenburg Gate|Berlin arch", "Neuschwanstein Castle|Bavarian fairytale", "Tower of London|Crown jewels", "Central Park|Manhattan green",
+                "Hollywood Sign|Hillside letters", "Kizhi Pogost|Wooden domes", "Mount Rushmore|Carved presidents", "St Basil's Cathedral|Onion domes", "Disneyland|Castle park",
+                "Red Square|Moscow plaza", "Panama Canal|Ship locks", "Alhambra|Moorish palace", "Verdon Gorge|Turquoise canyon", "Sears Tower|Chicago skyscraper",
+                "Marina Bay Sands|Rooftop pool", "Burj Al Arab|Sail hotel", "Santorini|Blue domes", "Great Barrier Reef|Coral coast", "Table Mountain|Cape Town backdrop"
+            ] },
+            { id: "cat_12", name: "Household Objects", vibe: "Indoor Appliances & Daily Items", words: [
+                "Refrigerator|Keeps cold", "Microwave|Reheat quickly", "Washing Machine|Spinning drum", "Television|Remote watching", "Air Conditioner|Summer cooler",
+                "Ceiling Fan|Spinning blades", "Vacuum Cleaner|Suction", "Toaster|Pop-up slices", "Blender|Smoothie maker", "Coffee Maker|Morning brew",
+                "Electric Kettle|Boils water", "Hair Dryer|Hot air", "Ironing Board|Wrinkle fixer", "Sofa|Living room", "Dining Table|Family meals",
+                "Wardrobe|Clothes storage", "Bookshelf|Reading storage", "Bed Mattress|Sleep surface", "Pillow|Head rest", "Wall Clock|Tick-tock",
+                "Desk Lamp|Study light", "Mirror|Reflection", "Curtains|Window covers", "Trash Can|Garbage", "Laundry Basket|Dirty clothes",
+                "Toothbrush|Morning ritual", "Bath Towel|Post-shower", "Shampoo Bottle|Hair wash", "Soap Dispenser|Pump bottle", "Frying Pan|Sizzle",
+                "Pressure Cooker|Whistling steam", "Cutting Board|Chopping surface", "Chef Knife|Sharp blade", "Water Bottle|Hydration", "Coffee Mug|Hot drink",
+                "Plate|Dinner dish", "Fork and Spoon|Cutlery pair", "Window Blinds|Slatted covering", "Extension Cord|Extra sockets", "Power Bank|Portable charge",
+                "Door Mat|Welcome shoes", "Ceiling Light|Overhead glow", "Key Rack|Entryway hooks", "Shoe Rack|Footwear storage", "Bucket|Handled pail",
+                "Mop|Floor cleaner", "Broom|Sweeper bristles", "Dustpan|Sweeping partner", "Hanger|Shirt holder", "Alarm Clock|Wake-up call"
+            ] },
+            { id: "cat_13", desi: true, name: "Bollywood & Desi Stars", vibe: "Film Stars & Singers", words: [
+                "Shah Rukh Khan|King of romance", "Salman Khan|Bhai", "Aamir Khan|Perfectionist", "Amitabh Bachchan|Angry young man", "Akshay Kumar|Khiladi",
+                "Hrithik Roshan|Greek god", "Ranveer Singh|Hyper energy", "Ranbir Kapoor|Third-generation heir", "Deepika Padukone|Badminton legacy", "Alia Bhatt|Gangubai",
+                "Priyanka Chopra|Global desi girl", "Katrina Kaif|Tiger heroine", "Kareena Kapoor|Poo", "Anushka Sharma|Sultan heroine", "Shraddha Kapoor|Stree lead",
+                "Varun Dhawan|Judwaa remake", "Ayushmann Khurrana|Quirky roles", "Rajkummar Rao|Understated acting", "Nawazuddin Siddiqui|Faizal Khan", "Pankaj Tripathi|Kaleen Bhaiya",
+                "Irrfan Khan|Life of Pi", "Madhuri Dixit|Dhak dhak", "Sridevi|Hawa Hawai", "Rajinikanth|Thalaivar", "Prabhas|Baahubali lead",
+                "Allu Arjun|Pushpa lead", "Yash|Rocky Bhai", "Mahesh Babu|Prince of Tollywood", "Ram Charan|RRR Alluri", "Jr NTR|RRR Bheem",
+                "Vijay|Thalapathy", "Kamal Haasan|Ulaganayagan", "Mohanlal|Complete actor", "Mammootty|Malayalam megastar", "Dhanush|Kolaveri singer",
+                "Vicky Kaushal|Sam Bahadur", "Tiger Shroff|Flying kicks", "Kartik Aaryan|Monologue star", "Sonu Sood|Pandemic messiah", "Paresh Rawal|Baburao",
+                "Kapil Sharma|Stand-up host", "Arijit Singh|Soulful playback", "A. R. Rahman|Mozart of Madras", "Lata Mangeshkar|Nightingale of India", "Kishore Kumar|Yodelling legend",
+                "Mohammed Rafi|Golden voice", "Diljit Dosanjh|Punjabi pop star", "Badshah|Rapper", "Yo Yo Honey Singh|Party rapper", "Neha Kakkar|Pop diva",
+                "Sonu Nigam|Veteran singer", "Shreya Ghoshal|Melody queen"
+            ] },
+            { id: "cat_14", desi: true, name: "Cricket & IPL", vibe: "Cricket Legends & Teams", words: [
+                "Virat Kohli|Chase master", "MS Dhoni|Captain Cool", "Sachin Tendulkar|God of cricket", "Rohit Sharma|Hitman", "Jasprit Bumrah|Toe-crushing yorkers",
+                "Hardik Pandya|Power all-rounder", "Ravindra Jadeja|Sword celebration", "Rishabh Pant|Fearless keeper", "KL Rahul|Elegant opener", "Shubman Gill|Young prince",
+                "Suryakumar Yadav|360 batter", "Yuvraj Singh|Six sixes", "Sourav Ganguly|Dada", "Rahul Dravid|The Wall", "Virender Sehwag|Nawab of Najafgarh",
+                "Kapil Dev|1983 captain", "Anil Kumble|All ten wickets", "Harbhajan Singh|Turbanator", "Zaheer Khan|Left-arm seamer", "R Ashwin|Spin wizard",
+                "Mohammed Shami|Seam wizard", "Mohammed Siraj|Hyderabad pacer", "Yuzvendra Chahal|Leg-spin chess", "Kuldeep Yadav|Chinaman bowler", "Shikhar Dhawan|Thigh slap",
+                "Gautam Gambhir|Fiery opener", "Sunil Gavaskar|Helmetless opener", "Ricky Ponting|Aussie captain", "AB de Villiers|Mr 360", "Chris Gayle|Universe Boss",
+                "Ben Stokes|Headingley hero", "Steve Smith|Quirky Aussie", "Rashid Khan|Afghan leg-spinner", "Babar Azam|Pakistan captain", "Wasim Akram|Sultan of Swing",
+                "Shane Warne|Ball of the century", "Brian Lara|400 not out", "Chennai Super Kings|Yellow army", "Mumbai Indians|Blue and gold", "Royal Challengers Bengaluru|Red and gold",
+                "Kolkata Knight Riders|Purple and gold", "Sunrisers Hyderabad|Orange army", "Delhi Capitals|Blue and red", "Rajasthan Royals|Pink jersey", "Punjab Kings|Red and silver",
+                "Gujarat Titans|Debut champions", "Lucknow Super Giants|Newest franchise", "Wankhede Stadium|Mumbai ground", "Eden Gardens|Kolkata ground"
+            ] },
+            { id: "cat_15", desi: true, name: "Indian TV & Web Series", vibe: "Shows & Streaming", words: [
+                "Taarak Mehta Ka Ooltah Chashmah|Gokuldham society", "Kaun Banega Crorepati|Hot seat", "Bigg Boss|House eviction", "Sacred Games|Mumbai gangster", "Mirzapur|Carpet empire",
+                "Panchayat|Village secretary", "The Family Man|Spy dad", "Scam 1992|Stock market bull", "The Kapil Sharma Show|Laughter couch", "Shark Tank India|Pitch and deal",
+                "Indian Idol|Singing contest", "CID|Daya break the door", "Hum Paanch|Five daughters", "Kasautii Zindagii Kay|Prerna and Anurag", "Ramayan|Sunday morning epic",
+                "Mahabharat|Chariot war saga", "Hum Log|First Indian soap", "Byomkesh Bakshi|Bengali detective", "Malgudi Days|Swami and friends", "Sarabhai vs Sarabhai|Maya's sarcasm",
+                "F.I.R.|Chandramukhi Chautala", "Office Office|Mussadi Lal", "Roadies|Gang leaders", "Splitsvilla|Dating reality", "Naagin|Shape-shifting snake",
+                "Yeh Rishta Kya Kehlata Hai|Longest-running saga", "Anupamaa|Housewife journey", "Kota Factory|Coaching students", "TVF Pitchers|Startup quartet", "Aspirants|UPSC friends",
+                "Special Ops|Himmat Singh", "Asur|Forensic thriller", "Paatal Lok|Hathi Ram", "Made in Heaven|Wedding planners", "Gullak|Mishra family",
+                "Permanent Roommates|Mikesh and Tanya", "Rocket Boys|Bhabha and Sarabhai", "Farzi|Counterfeit notes", "Heeramandi|Lahore courtesans", "Jamtara|Phishing town",
+                "Criminal Justice|Courtroom drama", "Bandish Bandits|Classical versus pop", "Four More Shots Please|Girl gang drama", "Little Things|Dhruv and Kavya"
+            ] },
+            { id: "cat_16", desi: true, name: "Indian Curries & Sweets", vibe: "Home-Cooked Meals & Mithai", words: [
+                "Dal Tadka|Smoky tempering", "Butter Chicken|Makhani gravy", "Biryani|Dum layers", "Paneer Butter Masala|Creamy cottage cheese", "Rajma Chawal|Kidney bean combo",
+                "Khichdi|Sick-day comfort", "Aloo Paratha|Stuffed breakfast", "Palak Paneer|Green gravy", "Kadhi Chawal|Yogurt gravy", "Sambar|Lentil stew",
+                "Rasam|Tangy pepper soup", "Curd Rice|Cooling southern meal", "Poori Sabzi|Puffed bread combo", "Thepla|Gujarati travel flatbread", "Litti Chokha|Bihari baked balls",
+                "Dal Baati Churma|Rajasthani trio", "Malai Kofta|Fried dumplings", "Baingan Bharta|Smoked eggplant", "Aloo Gobi|Dry lunchbox sabzi", "Bhindi Masala|Ladyfinger fry",
+                "Matar Paneer|Peas and cubes", "Chana Masala|Chickpea curry", "Egg Curry|Boiled egg gravy", "Fish Curry|Coastal gravy", "Mutton Korma|Rich Mughlai",
+                "Haleem|Ramzan porridge", "Nihari|Slow-cooked stew", "Idiyappam|String hoppers", "Appam|Lacy pancakes", "Pongal|Rice and lentil porridge",
+                "Bisi Bele Bath|Hot lentil rice", "Rasmalai|Milk dumplings", "Rasgulla|Spongy syrup balls", "Kaju Katli|Diamond cashew", "Besan Ladoo|Gram flour sphere",
+                "Motichoor Ladoo|Tiny pearls", "Khoya Barfi|Fudge squares", "Peda|Mathura sweet", "Sandesh|Bengali milk sweet", "Modak|Steamed dumpling sweet",
+                "Puran Poli|Sweet flatbread", "Payasam|South Indian pudding", "Shrikhand|Saffron hung curd", "Mysore Pak|Ghee fudge", "Soan Papdi|Flaky cubes",
+                "Gajar Halwa|Winter carrot dessert", "Kheer|Rice pudding", "Sheer Khurma|Eid vermicelli", "Mishti Doi|Sweet yogurt"
+            ] },
+            { id: "cat_17", desi: true, name: "Desi Brands & Products", vibe: "Everyday Indian Brands", words: [
+                "Parle-G|Glucose biscuit", "Amul|Butter girl", "Maggi|Two-minute noodles", "Tata|Salt to steel", "Royal Enfield|Bullet thump",
+                "Bajaj Pulsar|Popular sports bike", "Hero Splendor|Commuter motorcycle", "Maruti Suzuki|Small family car", "Mahindra Thar|Offroad SUV", "Haldiram's|Bhujia maker",
+                "Britannia|Good Day biscuits", "Dabur|Chyawanprash", "Patanjali|Ayurvedic FMCG", "Fevicol|Strong adhesive", "Nirma|Washing powder girl",
+                "Surf Excel|Daag acche hain", "Lifebuoy|Red soap", "Rooh Afza|Summer sharbat", "Thums Up|Strong cola", "Limca|Lime soda",
+                "Frooti|Mango drink", "Bisleri|Packaged water", "Titan|Watches and jewellery", "Fastrack|Youth sunglasses", "Bata|Shoe store",
+                "Woodland|Trekking boots", "FabIndia|Ethnic wear", "Raymond|Complete man", "Lakme|Beauty brand", "Himalaya|Herbal face wash",
+                "Vicco|Turmeric cream", "Boroplus|Antiseptic cream", "Iodex|Pain balm", "Zandu Balm|Headache rub", "Dettol|Antiseptic liquid",
+                "Pepsodent|Germi check", "Colgate|Red-white toothpaste", "Vim|Dishwash bar", "Godrej|Almirah and locks", "Havells|Fans and wires",
+                "Tanishq|Wedding jewellery", "Cadbury Dairy Milk|Kuch meetha", "Kurkure|Crunchy snack", "Bingo|Angular chips", "Medimix|Ayurvedic soap"
+            ] },
+            { id: "cat_18", desi: true, name: "Indian Festivals & Weddings", vibe: "Celebrations & Traditions", words: [
+                "Diwali|Festival of lights", "Holi|Colour fight", "Eid|Moon-sighting feast", "Christmas|Plum cake season", "Raksha Bandhan|Sibling thread",
+                "Navratri|Nine nights", "Durga Puja|Kolkata pandals", "Ganesh Chaturthi|Visarjan processions", "Makar Sankranti|Kite season", "Onam|Pookalam and sadhya",
+                "Baisakhi|Punjab harvest", "Lohri|Bonfire and peanuts", "Karva Chauth|Moonlit fast", "Dussehra|Burning effigies", "Janmashtami|Dahi Handi",
+                "Maha Shivratri|Night vigil", "Ugadi|Telugu new year", "Bihu|Assam new year", "Chhath Puja|Sunrise offerings", "Gurpurab|Langar celebrations",
+                "Rath Yatra|Puri chariots", "Republic Day|Kartavya Path parade", "Independence Day|Tricolour hoisting", "Teej|Swings and green bangles", "Bhai Dooj|Tika for brother",
+                "Dhanteras|Buying gold utensils", "Gudi Padwa|Maharashtrian new year", "Pushkar Mela|Camel fair", "Rangoli|Floor art", "Mehendi|Henna designs",
+                "Diya|Clay lamp", "Pichkari|Water squirter", "Dandiya|Sticks dance", "Garba|Gujarati circle dance", "Bhangra|Punjabi dance",
+                "Shehnai|Wedding wind instrument", "Baraat|Groom's procession", "Sangeet|Pre-wedding dance night", "Haldi|Yellow paste ceremony", "Mangalsutra|Sacred necklace",
+                "Pheras|Seven rounds", "Doli|Bride's farewell", "Jaimala|Garland exchange", "Mandap|Wedding canopy", "Sehra|Groom's headgear"
+            ] },
+            { id: "cat_19", desi: true, name: "Indian States & Nature", vibe: "States, Regions & Rivers", words: [
+                "Rajasthan|Land of kings", "Kerala|Backwaters", "Goa|Beaches and shacks", "Punjab|Wheat bowl", "Gujarat|Lion state",
+                "Maharashtra|Sahyadri state", "West Bengal|Hilsa land", "Tamil Nadu|Temple towns", "Karnataka|Silicon plateau", "Assam|Tea gardens",
+                "Bihar|Nalanda's home", "Uttar Pradesh|Most populous", "Madhya Pradesh|Heart of India", "Himachal Pradesh|Apple orchards", "Uttarakhand|Devbhoomi",
+                "Sikkim|Organic state", "Ladakh|High-altitude desert", "Kashmir|Saffron valley", "Odisha|Jagannath land", "Andhra Pradesh|Amaravati",
+                "Telangana|Youngest state", "Haryana|Kurukshetra's home", "Jharkhand|Mineral land", "Chhattisgarh|Rice bowl", "Meghalaya|Rainiest hills",
+                "Nagaland|Hornbill land", "Manipur|Jewelled land", "Mizoram|Blue mountains", "Tripura|Bengal's neighbour", "Arunachal Pradesh|Dawn-lit mountains",
+                "Ganga|Holiest river", "Yamuna|Delhi's river", "Brahmaputra|Mighty Assam river", "Godavari|Dakshin Ganga", "Krishna|Deccan river",
+                "Kaveri|Southern lifeline", "Narmada|West-flowing river", "Thar Desert|Sand dunes", "Western Ghats|Monsoon wall", "Himalayas|Snowy giants",
+                "Sundarbans|Mangrove tigers", "Andaman Islands|Cellular Jail isles", "Lakshadweep|Coral atolls", "Chilika Lake|Dolphin lagoon", "Dal Lake|Houseboats",
+                "Loktak Lake|Floating islands", "Pangong Lake|Colour-changing Ladakh water", "Nilgiris|Blue hills", "Rann of Kutch|White salt desert", "Valley of Flowers|Alpine blooms"
+            ] },
+            { id: "cat_20", desi: true, name: "Indian Landmarks", vibe: "Indian Monuments & Places", words: [
+                "Taj Mahal|Marble love", "Red Fort|Independence Day speech", "India Gate|Delhi war memorial", "Gateway of India|Arch by harbour", "Qutub Minar|Red sandstone spire",
+                "Hawa Mahal|Honeycomb facade", "Lotus Temple|Bloom shaped", "Charminar|Four towers", "Golden Temple|Langar and sarovar", "Konark Sun Temple|Chariot wheel",
+                "Khajuraho|Intricate carvings", "Ajanta Ellora|Cave paintings", "Hampi|Vijayanagara ruins", "Mysore Palace|Dussehra lights", "Humayun's Tomb|Taj's predecessor",
+                "Jama Masjid|Old Delhi mosque", "Amer Fort|Elephant rides", "Mehrangarh Fort|Jodhpur's cliff stronghold", "City Palace Udaipur|Lake Pichola", "Victoria Memorial|Kolkata marble",
+                "Howrah Bridge|Kolkata cantilever", "Marine Drive|Queen's Necklace", "Bandra-Worli Sea Link|Cable-stayed Mumbai", "Statue of Unity|Narmada giant", "Sanchi Stupa|Buddhist dome",
+                "Meenakshi Temple|Madurai towers", "Brihadeeswara Temple|Chola masterpiece", "Rock Garden Chandigarh|Waste art", "Jantar Mantar|Astronomical instruments", "Gir National Park|Asiatic lions",
+                "Jim Corbett|Oldest national park", "Kaziranga|Rhino reserve", "Ranthambore|Tiger-spotting ruins", "Munnar|Tea hills", "Ooty|Queen of hills",
+                "Darjeeling|Toy train", "Shimla Mall Road|Ridge promenade", "Rohtang Pass|Manali snow route", "Leh Palace|Himalayan royal home", "Vaishno Devi|Trikuta pilgrimage",
+                "Kedarnath|Himalayan shrine", "Pamban Bridge|Rameswaram link", "Dhanushkodi|Ghost town", "Lakshman Jhula|Rishikesh suspension", "Dashashwamedh Ghat|Varanasi aarti",
+                "Baga Beach|Goa nightlife"
+            ] },
+            { id: "cat_21", desi: true, name: "Indian Wildlife & Everyday Animals", vibe: "Desi Fauna", words: [
+                "Bengal Tiger|Sundarbans striped", "Indian Elephant|Temple parades", "Asiatic Lion|Gir's king", "One-Horned Rhino|Kaziranga armour", "Indian Peafowl|Monsoon dancer",
+                "Sloth Bear|Honey-loving shaggy", "Nilgai|Blue bull", "Blackbuck|Spiralled antelope", "Gharial|Long-snouted croc", "Indian Cobra|Snake charmer's pick",
+                "Mongoose|Snake fighter", "Hanuman Langur|Black-faced monkey", "Rhesus Macaque|Common monkey", "Indian Wolf|Grassland hunter", "Great Hornbill|Big beak",
+                "Sarus Crane|Tallest flying bird", "Chital|Spotted deer", "Sambar Deer|Forest antlers", "Barasingha|Swamp deer", "Ganges River Dolphin|Blind freshwater",
+                "Olive Ridley Turtle|Odisha nesting", "Indian Pangolin|Scaly anteater", "Indian Bison|Largest wild cattle", "Nilgiri Tahr|Mountain goat", "Cow|Roadside wanderer",
+                "Buffalo|Wallowing milk giver", "Stray Dog|Street guard", "Parrot|Mimicking green", "Crow|Cunning scavenger", "House Sparrow|Vanishing backyard bird",
+                "Koel|Summer singer", "Myna|Chattering talker", "Pigeon|Rooftop flock", "Indian Palm Squirrel|Three stripes", "Chhipkali|Wall lizard",
+                "Cockroach|Kitchen invader", "Mosquito|Monsoon pest", "Goat|Bakra", "Donkey|Dhobi's helper", "Bull|Plough puller",
+                "Rooster|Dawn caller", "Indian Fox|Desert trickster", "Dhole|Whistling wild dog", "Great Indian Bustard|Critically endangered bird", "Red Junglefowl|Wild chicken ancestor"
+            ] },
+            { id: "cat_22", desi: true, name: "Desi Heroes & Cartoons", vibe: "Indian Characters & Cartoons", words: [
+                "Shaktimaan|Gangadhar's spin", "Krrish|Masked Rohit", "Chacha Chaudhary|Faster than computer", "Nagraj|Snake comics", "Doga|Mumbai vigilante",
+                "Super Commando Dhruva|Raj Comics warrior", "Ra.One|Villain game", "Mr. India|Invisible watch", "Chitti|Rajinikanth's robot", "Chhota Bheem|Laddoo strength",
+                "Motu Patlu|Samosa lover", "Little Singham|Cop kid", "Singham|Roaring cop", "Tenali Rama|Wit of Vijayanagara", "Akbar Birbal|Emperor and jester",
+                "Vikram Betaal|Ghost on shoulder", "Roll No 21|Class prank", "Jaggu Bandar|Mischief monkey", "Kalia|Bheem's rival", "Chutki|Bheem's friend",
+                "Mighty Raju|Fantasy kid", "Pakdam Pakdai|Cop and thief cartoon", "Suppandi|Tinkle fool", "Shikari Shambu|Tinkle hunter", "Billoo|Pran's comic boy",
+                "Pinki|Pran's comic girl", "Sabu|Jupiter giant", "Chandamama|Fairytale magazine", "Amar Chitra Katha|Mythology comics", "Panchatantra|Animal fables",
+                "Mowgli|Wolf-raised hero", "Baloo|Bare necessities", "Bagheera|Black panther mentor", "Shere Khan|Striped tyrant", "Kaa|Hypnotic python",
+                "Captain Vyom|Space show", "Gabbar Singh|Kitne aadmi the", "Mogambo|Khush hua", "Munna Bhai|Jaadu ki jhappi", "Chulbul Pandey|Collar-up cop",
+                "Rancho|All is well", "Circuit|Munna's sidekick", "Bunty and Babli|Con couple", "Raj and Simran|Train-run romance"
+            ] },
+            { id: "cat_23", desi: true, name: "Epics & Folk Tales", vibe: "Epics, Legends & Fables", words: [
+                "Ravan|Lanka's ten heads", "Kumbhakarna|Six-month sleeper", "Meghnad|Warrior son", "Vibhishan|Turncoat brother", "Jatayu|Vulture who fought",
+                "Sugriv|Vanara ruler", "Angad|Immovable foot", "Lakshman|Devoted brother", "Sita|Janaka's daughter", "Mandodari|Lanka's queen",
+                "Kaikeyi|Two boons", "Dasharath|Ayodhya's king", "Arjun|Master archer", "Karna|Generous warrior", "Bhishma|Bed of arrows",
+                "Draupadi|Fire-born queen", "Duryodhan|Hundred brothers' eldest", "Shakuni|Dice master", "Abhimanyu|Chakravyuh fighter", "Drona|Archery teacher",
+                "Eklavya|Thumb sacrifice", "Ghatotkacha|Night-battle giant", "Gandhari|Blindfolded queen", "Dhritarashtra|Blind king", "Kunti|Sun god's boon",
+                "Yudhishthir|Truthful eldest", "Bheem|Mace wielder", "Nakul|Twin horse expert", "Sahdev|Twin astrologer", "Vidura|Wise counsellor",
+                "Sanjay|Live commentary", "Kurukshetra|Eighteen-day war", "Hastinapur|Kuru capital", "Lanka|Golden island", "Ayodhya|Raghuvansh capital",
+                "Gandiva|Celestial bow", "Sudarshan Chakra|Divine discus", "Pushpak Vimana|Flying chariot", "Lakshman Rekha|Line not to cross", "Sanjeevani|Himalayan herb",
+                "Gopal Bhar|Bengali jester", "Thirsty Crow|Pebble pitcher", "Monkey and Crocodile|Jamun friendship", "Sinhasan Battisi|Throne guardians", "Jataka Tales|Past-life stories"
+            ] },
+            { id: "cat_24", desi: true, name: "Desi Daily Life", vibe: "Everyday Indian Life", words: [
+                "Chai|Morning fuel", "Kulhad|Clay cup", "Chai Tapri|Roadside tea stall", "Dabbawala|Lunch delivery heroes", "Tiffin Box|Steel lunch carrier",
+                "Chappal|Mom's weapon", "Charpai|Rope cot", "Matka|Clay pot", "Tawa|Flat griddle", "Belan|Roti shaper",
+                "Chimta|Kitchen tongs", "Kadhai|Deep wok", "Thali|Steel plate meal", "Katori|Small bowl", "Steel Glass|Unbreakable tumbler",
+                "Lota|Water pot", "Almirah|Cupboard with lock", "Inverter|Power-cut saviour", "Geyser|Winter bath heater", "Desert Cooler|Summer water fan",
+                "Mixer Grinder|Chutney maker", "Agarbatti|Fragrant sticks", "Auto Rickshaw|Three-wheeler", "Cycle Rickshaw|Pedal taxi", "Local Train|Mumbai lifeline",
+                "Delhi Metro|Capital's commute", "Bullock Cart|Village transport", "Tractor|Farm workhorse", "Scooter|Family two-wheeler", "Ambassador Car|Kolkata taxi",
+                "Sleeper Bus|Overnight coach", "Paan Shop|Betel stall", "Dhaba|Highway eatery", "Carrom|Striker board", "Ludo|Home-board dice",
+                "Gully Cricket|Tape-ball street game", "Kite|String and sky", "Lungi|Wrap-around wear", "Saree|Six-yard drape", "Kurta|Long festive shirt",
+                "Turban|Pagri", "Bindi|Forehead dot", "Jhumka|Bell earrings", "Dupatta|Scarf drape", "Nehru Jacket|Buttoned waistcoat",
+                "Sherwani|Groom's long coat", "Ration Card|Subsidised grains", "Aadhaar Card|Biometric identity", "Kabadiwala|Scrap collector", "Doodhwala|Morning milk deliverer",
+                "Power Cut|Sudden darkness", "Jugaad|Creative hack"
+            ] }
+        ];
+
+        // ---------------------------------------------------------------
+        // Small utilities
+        // ---------------------------------------------------------------
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
-        // Fisher-Yates True Random Shuffle Algorithm
+        // Icons come from a CDN; the game must keep working even if it fails to load.
+        function refreshIcons() {
+            try { if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons(); } catch (e) { /* ignore */ }
+        }
+
+        // Fisher-Yates shuffle
         function shuffleArray(array) {
             const arr = [...array];
             for (let i = arr.length - 1; i > 0; i--) {
@@ -629,130 +1039,375 @@
             return arr;
         }
 
+        function pickRandom(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function capitalizeFirst(s) {
+            return s.charAt(0).toUpperCase() + s.slice(1);
+        }
+
+        let toastTimer = null;
+        function toast(msg) {
+            const t = $('toast');
+            t.textContent = msg;
+            t.classList.remove('opacity-0', 'translate-y-4');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.add('opacity-0', 'translate-y-4'), 2400);
+        }
+
+        function vibrate(pattern) {
+            try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+        }
+
+        // Audio beeps (created lazily from a user gesture so mobile browsers allow it)
+        let audioCtx = null;
+        function ensureAudio() {
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (Ctx) audioCtx = new Ctx();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            } catch (e) { /* ignore */ }
+        }
+        function beep(freq, startOffset, duration) {
+            try {
+                if (!audioCtx) return;
+                const t0 = audioCtx.currentTime + startOffset;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, t0);
+                gain.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+                osc.connect(gain).connect(audioCtx.destination);
+                osc.start(t0);
+                osc.stop(t0 + duration + 0.05);
+            } catch (e) { /* ignore */ }
+        }
+
+        // Keep the screen awake during a game
+        let wakeLock = null;
+        async function keepAwake() {
+            try {
+                if ('wakeLock' in navigator && !wakeLock) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (e) { wakeLock = null; }
+        }
+        function releaseAwake() {
+            try { if (wakeLock) wakeLock.release(); } catch (e) { /* ignore */ }
+            wakeLock = null;
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && gameState.inGame) keepAwake();
+        });
+
+        // ---------------------------------------------------------------
+        // Categories & persistence
+        // ---------------------------------------------------------------
+        function parseWordEntry(entry) {
+            if (typeof entry === 'string') {
+                const i = entry.indexOf('|');
+                return i > -1
+                    ? { w: entry.slice(0, i).trim(), h: entry.slice(i + 1).trim() }
+                    : { w: entry.trim(), h: '' };
+            }
+            return { w: String((entry && entry.w) || '').trim(), h: String((entry && entry.h) || '').trim() };
+        }
+
+        function buildCategories() {
+            const cats = BUILT_IN_CATEGORIES.map(c => ({
+                id: c.id,
+                name: c.name,
+                vibe: c.vibe,
+                custom: false,
+                desi: !!c.desi,
+                words: c.words.map(parseWordEntry).filter(x => x.w)
+            }));
+            // Desi categories first, original order otherwise preserved (stable sort)
+            return cats.sort((a, b) => Number(b.desi) - Number(a.desi));
+        }
+
         let allCategories = buildCategories();
 
-        function loadCustomCategories() {
+        function readCustomCategories() {
             try {
-                const customCats = JSON.parse(localStorage.getItem('impostor_custom_cats') || '[]');
-                allCategories = [...buildCategories(), ...customCats];
+                const raw = JSON.parse(localStorage.getItem(CUSTOM_CATS_KEY) || '[]');
+                if (!Array.isArray(raw)) return [];
+                return raw
+                    .filter(c => c && c.id && c.name && Array.isArray(c.words))
+                    .map(c => ({
+                        id: String(c.id),
+                        name: String(c.name),
+                        vibe: String(c.vibe || c.hint || ''),
+                        custom: true,
+                        words: c.words.map(parseWordEntry).filter(x => x.w)
+                    }))
+                    .filter(c => c.words.length > 0);
             } catch (e) {
-                allCategories = buildCategories();
+                return [];
             }
         }
 
-        // Init Setup
-        window.onload = function() {
+        function writeCustomCategories(cats) {
+            try { localStorage.setItem(CUSTOM_CATS_KEY, JSON.stringify(cats.map(({ id, name, vibe, words }) => ({ id, name, vibe, words })))); }
+            catch (e) { toast("Couldn't save (browser storage unavailable)"); }
+        }
+
+        function loadCustomCategories() {
+            allCategories = [...buildCategories(), ...readCustomCategories()];
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    playerNames: gameState.playerNames,
+                    impostorCount: gameState.impostorCount,
+                    timerMinutes: gameState.timerMinutes,
+                    hintLevel: gameState.hintLevel,
+                    lastChance: gameState.lastChance,
+                    selectedCatIds: gameState.selectedCatIds,
+                    knownCatIds: BUILT_IN_CATEGORIES.map(c => c.id)
+                }));
+            } catch (e) { /* storage may be unavailable */ }
+        }
+
+        function loadSettings() {
+            try {
+                const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+                if (!s || typeof s !== 'object') return;
+                gameState.hadSavedSettings = true;
+                if (Array.isArray(s.playerNames)) {
+                    const names = s.playerNames.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim().slice(0, 15)).slice(0, MAX_PLAYERS);
+                    if (names.length >= MIN_PLAYERS) gameState.playerNames = names;
+                }
+                if (Number.isInteger(s.impostorCount) && s.impostorCount >= 1) gameState.impostorCount = s.impostorCount;
+                if (typeof s.timerMinutes === 'number' && s.timerMinutes >= 0 && s.timerMinutes <= 5) gameState.timerMinutes = s.timerMinutes;
+                if (HINT_LEVELS.some(h => h.id === s.hintLevel)) gameState.hintLevel = s.hintLevel;
+                if (typeof s.lastChance === 'boolean') gameState.lastChance = s.lastChance;
+                if (Array.isArray(s.selectedCatIds)) gameState.selectedCatIds = s.selectedCatIds;
+                if (Array.isArray(s.knownCatIds)) gameState.knownCatIds = s.knownCatIds;
+            } catch (e) { /* ignore corrupt settings */ }
+        }
+
+        // ---------------------------------------------------------------
+        // Init
+        // ---------------------------------------------------------------
+        function init() {
             loadCustomCategories();
-            gameState.selectedCatIds = allCategories.map(c => c.id);
+            loadSettings();
+
+            // Keep only categories that still exist; default to "all"
+            const validIds = new Set(allCategories.map(c => c.id));
+            gameState.selectedCatIds = gameState.selectedCatIds.filter(id => validIds.has(id));
+            if (gameState.selectedCatIds.length === 0) gameState.selectedCatIds = allCategories.map(c => c.id);
+            // Categories added in an update are switched on for returning players (saves from the
+            // first version didn't track this, so they're assumed to know only the original 12).
+            if (gameState.hadSavedSettings) {
+                const known = new Set(gameState.knownCatIds || BUILT_IN_CATEGORIES.slice(0, 12).map(c => c.id));
+                BUILT_IN_CATEGORIES.forEach(c => {
+                    if (!known.has(c.id) && !gameState.selectedCatIds.includes(c.id)) gameState.selectedCatIds.push(c.id);
+                });
+            }
+            saveSettings();
+
+            $('timer-count').value = gameState.timerMinutes;
+
             renderPlayerList();
             renderImpostorOptions();
-            updateTimerLabel();
+            renderHintLevels();
+            renderLastChanceSwitch();
+            updateTimerLabel(false);
             updateCategorySummary();
-            lucide.createIcons();
-        };
+            refreshIcons();
 
-        // UI Helpers
-        function showScreen(screenId) {
-            ['screen-setup', 'screen-pass', 'screen-game', 'screen-voting', 'screen-results'].forEach(id => {
-                document.getElementById(id).classList.add('hidden');
+            // Modals: close on backdrop click / Escape
+            $('modal-categories').addEventListener('click', e => { if (e.target === e.currentTarget) closeCategoryModal(); });
+            $('modal-custom-cat').addEventListener('click', e => { if (e.target === e.currentTarget) closeCustomCatForm(); });
+            $('modal-rules').addEventListener('click', e => { if (e.target === e.currentTarget) closeRuleModal(); });
+            document.addEventListener('keydown', e => {
+                if (e.key !== 'Escape') return;
+                if (!$('modal-custom-cat').classList.contains('hidden')) closeCustomCatForm();
+                else if (!$('modal-categories').classList.contains('hidden')) closeCategoryModal();
+                else if (!$('modal-rules').classList.contains('hidden')) closeRuleModal();
             });
-            document.getElementById(screenId).classList.remove('hidden');
         }
 
-        function escapeHtml(str) {
-            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
         }
 
-        // Player Roster Management
+        // ---------------------------------------------------------------
+        // Navigation
+        // ---------------------------------------------------------------
+        function showScreen(screenId) {
+            document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+            $(screenId).classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        function endGameSession() {
+            clearTimerInterval();
+            gameState.inGame = false;
+            gameState.pending = null;
+            releaseAwake();
+        }
+
+        function goHome(force) {
+            if (gameState.inGame && !force) {
+                if (!confirm("Leave this game and go back to setup? The current round will be lost.")) return;
+            }
+            endGameSession();
+            renderPlayerList();
+            showScreen('screen-setup');
+        }
+
+        // ---------------------------------------------------------------
+        // Player roster
+        // ---------------------------------------------------------------
         function addPlayer() {
-            const input = document.getElementById('player-name-input');
-            const name = input.value.trim();
+            const input = $('player-name-input');
+            const name = capitalizeFirst(input.value.trim());
             if (!name) return;
 
-            if (gameState.playerNames.length >= 15) {
-                alert("Maximum 15 players allowed!");
+            if (gameState.playerNames.length >= MAX_PLAYERS) {
+                toast(`Maximum ${MAX_PLAYERS} players allowed!`);
                 return;
             }
-
             if (gameState.playerNames.some(p => p.toLowerCase() === name.toLowerCase())) {
-                alert("Player name already exists!");
+                toast("That name is already on the roster!");
                 return;
             }
 
             gameState.playerNames.push(name);
             input.value = '';
+            input.focus();
             renderPlayerList();
             renderImpostorOptions();
+            saveSettings();
         }
 
         function removePlayer(index) {
-            if (gameState.playerNames.length <= 3) {
-                alert("Minimum 3 players required!");
+            if (gameState.playerNames.length <= MIN_PLAYERS) {
+                toast(`Minimum ${MIN_PLAYERS} players required!`);
                 return;
             }
             gameState.playerNames.splice(index, 1);
             renderPlayerList();
             renderImpostorOptions();
+            saveSettings();
         }
 
         function renderPlayerList() {
-            const listEl = document.getElementById('player-list');
+            const listEl = $('player-list');
             listEl.innerHTML = '';
-            
-            document.getElementById('player-count-badge').innerText = `${gameState.playerNames.length} / 15 Players`;
+            $('player-count-badge').innerText = `${gameState.playerNames.length} / ${MAX_PLAYERS} Players`;
 
             gameState.playerNames.forEach((name, idx) => {
                 const item = document.createElement('div');
                 item.className = 'flex items-center justify-between p-2.5 bg-brand-dark/90 border border-brand-border/60 rounded-xl';
                 item.innerHTML = `
-                    <div class="flex items-center gap-2.5">
-                        <span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
-                        <span class="text-sm font-semibold text-gray-200">${escapeHtml(name)}</span>
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-6 h-6 shrink-0 rounded-lg bg-indigo-500/20 text-indigo-400 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+                        <span class="text-sm font-semibold text-gray-200 truncate">${escapeHtml(name)}</span>
                     </div>
-                    <button onclick="removePlayer(${idx})" class="text-gray-500 hover:text-red-400 p-1 transition-colors">
+                    <button onclick="removePlayer(${idx})" aria-label="Remove ${escapeHtml(name)}" class="text-gray-500 hover:text-red-400 p-1 transition-colors">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                 `;
                 listEl.appendChild(item);
             });
-            lucide.createIcons();
+            refreshIcons();
         }
 
-        // Impostor Count Management
+        // ---------------------------------------------------------------
+        // Setup options: impostors, hints, last chance, timer
+        // ---------------------------------------------------------------
+        function maxImpostorsFor(total) {
+            if (total >= 10) return 4;
+            if (total >= 7) return 3;
+            if (total >= 5) return 2;
+            return 1;
+        }
+
         function renderImpostorOptions() {
             const total = gameState.playerNames.length;
-            let maxImp = 1;
-            if (total >= 10) maxImp = 4;
-            else if (total >= 7) maxImp = 3;
-            else if (total >= 5) maxImp = 2;
+            const maxImp = maxImpostorsFor(total);
+            const recommended = Math.min(maxImp, Math.max(1, Math.round(total / 4)));
 
             if (gameState.impostorCount > maxImp) gameState.impostorCount = maxImp;
+            $('impostor-auto-hint').innerText = `Recommended: ${recommended}`;
 
-            const grid = document.getElementById('impostor-buttons-grid');
+            const grid = $('impostor-buttons-grid');
             grid.innerHTML = '';
 
             for (let i = 1; i <= maxImp; i++) {
                 const btn = document.createElement('button');
                 const isSelected = gameState.impostorCount === i;
                 btn.className = `py-2.5 rounded-xl font-bold text-xs transition-all border ${
-                    isSelected 
-                    ? 'bg-red-500/20 border-red-500 text-red-400 shadow-md shadow-red-500/20' 
+                    isSelected
+                    ? 'bg-red-500/20 border-red-500 text-red-400 shadow-md shadow-red-500/20'
                     : 'bg-brand-dark/80 border-brand-border text-gray-400 hover:border-gray-600'
                 }`;
                 btn.innerText = `${i} Impostor${i > 1 ? 's' : ''}`;
                 btn.onclick = () => {
                     gameState.impostorCount = i;
                     renderImpostorOptions();
+                    saveSettings();
                 };
                 grid.appendChild(btn);
             }
         }
 
-        // Timer Label Helper
-        function updateTimerLabel() {
-            const val = parseFloat(document.getElementById('timer-count').value);
+        function renderHintLevels() {
+            const grid = $('hint-level-grid');
+            grid.innerHTML = '';
+            HINT_LEVELS.forEach(level => {
+                const selected = gameState.hintLevel === level.id;
+                const btn = document.createElement('button');
+                btn.className = `py-2.5 rounded-xl font-bold text-xs transition-all border ${
+                    selected
+                    ? 'bg-amber-500/20 border-amber-500 text-amber-300 shadow-md shadow-amber-500/20'
+                    : 'bg-brand-dark/80 border-brand-border text-gray-400 hover:border-gray-600'
+                }`;
+                btn.innerText = level.label;
+                btn.setAttribute('aria-pressed', String(selected));
+                btn.onclick = () => {
+                    gameState.hintLevel = level.id;
+                    renderHintLevels();
+                    saveSettings();
+                };
+                grid.appendChild(btn);
+            });
+            const current = HINT_LEVELS.find(l => l.id === gameState.hintLevel);
+            $('hint-level-desc').innerText = current ? current.desc : '';
+        }
+
+        function renderLastChanceSwitch() {
+            const sw = $('last-chance-switch');
+            const knob = $('last-chance-knob');
+            const on = gameState.lastChance;
+            sw.setAttribute('aria-checked', String(on));
+            sw.className = `relative w-12 h-7 rounded-full shrink-0 transition-colors ${on ? 'bg-pink-600' : 'bg-brand-border'}`;
+            knob.className = `absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0'}`;
+        }
+
+        function toggleLastChance() {
+            gameState.lastChance = !gameState.lastChance;
+            renderLastChanceSwitch();
+            saveSettings();
+        }
+
+        function updateTimerLabel(persist = true) {
+            const val = parseFloat($('timer-count').value);
             gameState.timerMinutes = val;
-            const label = document.getElementById('timer-val');
+            const label = $('timer-val');
             if (val === 0) {
                 label.innerText = 'No Limit';
             } else if (val === 0.5) {
@@ -760,69 +1415,93 @@
             } else {
                 label.innerText = `${val} ${val === 1 ? 'Minute' : 'Minutes'}`;
             }
+            if (persist) saveSettings();
         }
 
-        // Categories Modal & Selector
+        // ---------------------------------------------------------------
+        // Category modal
+        // ---------------------------------------------------------------
         function openCategoryModal() {
-            const listEl = document.getElementById('cat-selection-list');
+            renderCategoryList();
+            $('modal-categories').classList.remove('hidden');
+        }
+
+        function renderCategoryList() {
+            const listEl = $('cat-selection-list');
+            const scrollTop = listEl.scrollTop; // keep scroll position while toggling
             listEl.innerHTML = '';
 
             allCategories.forEach(cat => {
                 const isChecked = gameState.selectedCatIds.includes(cat.id);
                 const item = document.createElement('div');
-                item.className = `p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                item.className = `p-3 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition-all ${
                     isChecked ? 'bg-purple-500/10 border-purple-500/40 text-white' : 'bg-brand-dark/60 border-brand-border/40 text-gray-400'
                 }`;
                 item.onclick = () => toggleCategorySelect(cat.id);
                 item.innerHTML = `
-                    <div>
-                        <p class="font-bold text-sm">${escapeHtml(cat.name)}</p>
+                    <div class="min-w-0">
+                        <p class="font-bold text-sm truncate">${escapeHtml(cat.name)}${cat.custom ? ' <span class="ml-1 text-[10px] font-semibold text-indigo-300 bg-indigo-500/20 px-1.5 py-0.5 rounded">CUSTOM</span>' : ''}${cat.desi ? ' <span class="ml-1 text-[10px] font-semibold text-orange-300 bg-orange-500/20 px-1.5 py-0.5 rounded">DESI</span>' : ''}</p>
                         <p class="text-[11px] opacity-70">${cat.words.length} Words</p>
                     </div>
-                    <div class="w-5 h-5 rounded-md border ${isChecked ? 'bg-purple-600 border-purple-500 flex items-center justify-center' : 'border-gray-600'}">
-                        ${isChecked ? '<i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>' : ''}
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${cat.custom ? `<button aria-label="Delete category ${escapeHtml(cat.name)}" class="p-1 text-gray-500 hover:text-red-400" data-del="${escapeHtml(cat.id)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+                        <div class="w-5 h-5 rounded-md border ${isChecked ? 'bg-purple-600 border-purple-500 flex items-center justify-center' : 'border-gray-600'}">
+                            ${isChecked ? '<i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>' : ''}
+                        </div>
                     </div>
                 `;
+                const delBtn = item.querySelector('[data-del]');
+                if (delBtn) {
+                    delBtn.onclick = (e) => { e.stopPropagation(); deleteCustomCategory(cat.id); };
+                }
                 listEl.appendChild(item);
             });
-            lucide.createIcons();
-            document.getElementById('modal-categories').classList.remove('hidden');
+            listEl.scrollTop = scrollTop;
+            refreshIcons();
         }
 
         function toggleCategorySelect(catId) {
             if (gameState.selectedCatIds.includes(catId)) {
-                if (gameState.selectedCatIds.length <= 1) {
-                    alert("At least one category must be selected!");
-                    return;
-                }
                 gameState.selectedCatIds = gameState.selectedCatIds.filter(id => id !== catId);
             } else {
                 gameState.selectedCatIds.push(catId);
             }
-            openCategoryModal();
+            renderCategoryList();
             updateCategorySummary();
+            saveSettings();
         }
 
         function toggleSelectAllCats(select) {
-            if (select) {
-                gameState.selectedCatIds = allCategories.map(c => c.id);
-            } else {
-                gameState.selectedCatIds = [allCategories[0].id];
-            }
-            openCategoryModal();
+            gameState.selectedCatIds = select ? allCategories.map(c => c.id) : [];
+            renderCategoryList();
             updateCategorySummary();
+            saveSettings();
+        }
+
+        function selectDesiOnly() {
+            gameState.selectedCatIds = allCategories.filter(c => c.desi).map(c => c.id);
+            renderCategoryList();
+            updateCategorySummary();
+            saveSettings();
+            toast("Desi categories only");
         }
 
         function closeCategoryModal() {
-            document.getElementById('modal-categories').classList.add('hidden');
+            if (gameState.selectedCatIds.length === 0) {
+                toast("Pick at least one category first!");
+                return;
+            }
+            $('modal-categories').classList.add('hidden');
         }
 
         function updateCategorySummary() {
-            const summaryEl = document.getElementById('selected-cats-summary');
-            const countEl = document.getElementById('selected-words-count');
+            const summaryEl = $('selected-cats-summary');
+            const countEl = $('selected-words-count');
 
             const selected = allCategories.filter(c => gameState.selectedCatIds.includes(c.id));
-            if (selected.length === allCategories.length) {
+            if (selected.length === 0) {
+                summaryEl.innerText = 'No Categories Selected';
+            } else if (selected.length === allCategories.length) {
                 summaryEl.innerText = 'All Categories Selected';
             } else if (selected.length === 1) {
                 summaryEl.innerText = selected[0].name;
@@ -830,335 +1509,335 @@
                 summaryEl.innerText = `${selected.length} Categories Selected`;
             }
 
-            const totalWords = selected.reduce((sum, c) => sum + c.words.length, 0);
-            countEl.innerText = `${totalWords} unique words in active pool`;
+            const unique = new Set();
+            selected.forEach(c => c.words.forEach(x => unique.add(x.w.toLowerCase())));
+            countEl.innerText = `${unique.size} unique words in active pool`;
         }
 
-        // Custom Category Logic
+        // ---------------------------------------------------------------
+        // Custom categories
+        // ---------------------------------------------------------------
         function openCustomCatForm() {
-            closeCategoryModal();
-            document.getElementById('modal-custom-cat').classList.remove('hidden');
+            $('modal-categories').classList.add('hidden');
+            $('modal-custom-cat').classList.remove('hidden');
         }
 
         function closeCustomCatForm() {
-            document.getElementById('modal-custom-cat').classList.add('hidden');
-        }
-
-        // Give impostors a helpful but not answer-revealing clue.
-        // The category is included so the clue has context even when the word is unfamiliar.
-        function getRelatedWordHint(word, categoryName = "General") {
-            const key = String(word).trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-            const category = String(categoryName || "General").trim();
-
-            const hints = {
-                'green goblin': 'Spider-Man’s enemy',
-                'spider man': 'Peter Parker; web-slinging hero',
-                'iron man': 'Tony Stark; armored hero',
-                'batman': 'Gotham; the Dark Knight',
-                'superman': 'Kryptonite; the Daily Planet',
-                'joker': 'Gotham’s famous clown villain',
-                'venom': 'Symbiote; alien antihero',
-                'thanos': 'Infinity Stones; cosmic villain',
-                'loki': 'Asgard; trickster god',
-                'doctor octopus': 'Mechanical tentacles',
-                'magneto': 'Magnetic powers; X-Men',
-                'darth vader': 'The Force; dark-side villain',
-                'captain america': 'Star-spangled shield',
-                'black panther': 'Wakanda; vibranium',
-                'thor': 'Mjolnir; Asgard',
-                'hulk': 'Gamma-powered; green giant',
-                'wonder woman': 'Amazon warrior; lasso',
-                'aquaman': 'Atlantis; ocean hero',
-                'harry potter': 'Hogwarts; wizarding world',
-                'star wars': 'Galactic saga; lightsabers',
-                'titanic': 'Ocean liner; iceberg',
-                'jurassic park': 'Dinosaurs; theme park',
-                'finding nemo': 'Ocean adventure; clownfish',
-                'the lion king': 'Savannah; royal pride',
-                'inception': 'Dreams within dreams',
-                'avatar': 'Pandora; blue inhabitants',
-                'barbie': 'Doll; pink fashion world',
-                'shrek': 'Ogre; fairy-tale swamp',
-                'minecraft': 'Blocks; crafting and survival',
-                'fortnite': 'Battle royale; building',
-                'among us': 'Crewmates; hidden saboteur',
-                'pokemon': 'Pocket monsters; catching and battling',
-                'super mario bros': 'Mushroom Kingdom; plumber hero',
-                'google': 'Search; online services',
-                'youtube': 'Video sharing; creators',
-                'instagram': 'Photos; reels and stories',
-                'whatsapp': 'Messaging; green chat app',
-                'netflix': 'Streaming; films and series',
-                'spotify': 'Music streaming; playlists',
-                'samosa': 'Crispy triangular snack; chutney',
-                'pani puri': 'Crispy puri; tangy filling water',
-                'pizza': 'Baked flatbread; cheese and toppings',
-                'burger': 'Bun; patty and fillings',
-                'taj mahal': 'Agra; marble mausoleum',
-                'eiffel tower': 'Paris; iron lattice tower',
-                'great wall of china': 'Ancient fortification; China',
-                'statue of liberty': 'New York; torch-bearing statue',
-                'burj khalifa': 'Dubai; skyscraper',
-                'mount everest': 'Himalayas; highest peak',
-                'kolkata': 'West Bengal; Howrah Bridge',
-                'mumbai': 'Maharashtra; Gateway of India',
-                'delhi': 'India’s capital region; Red Fort',
-                'lion': 'Big cat; mane',
-                'elephant': 'Large mammal; trunk',
-                'tiger': 'Big cat; striped coat',
-                'penguin': 'Flightless bird; cold regions',
-                'dolphin': 'Marine mammal; echolocation',
-                'cricket': 'Bat-and-ball sport; wickets',
-                'football': 'Team sport; goals and goalkeeper',
-                'chess': 'Board game; checkmate'
-            };
-
-            let specific = hints[key];
-            if (!specific) {
-                const categoryKey = category.toLowerCase();
-                if (/movie|film|cinema|blockbuster/.test(categoryKey)) specific = 'A film title or movie-world reference';
-                else if (/food|dish|cuisine|street food|snack/.test(categoryKey)) specific = 'A food or dish; think ingredients or how it is served';
-                else if (/animal|wildlife|creature/.test(categoryKey)) specific = 'An animal; think habitat or a distinctive feature';
-                else if (/city|landmark|location|destination|geograph/.test(categoryKey)) specific = 'A place; think country, region or famous feature';
-                else if (/game|gaming/.test(categoryKey)) specific = 'A game; think gameplay, platform or characters';
-                else if (/superhero|villain|hero|comic/.test(categoryKey)) specific = 'A character; think powers, allies or universe';
-                else if (/app|tech|digital|brand/.test(categoryKey)) specific = 'A technology or brand; think its main service or product';
-                else if (/household|object|daily item/.test(categoryKey)) specific = 'A common object; think where it is used or what it does';
-                else specific = 'Think of its use, setting, or a familiar association';
-            }
-
-            return `Category: ${category} · Hint: ${specific}`;
-        }
-
-        // Helper to generate dynamic structural word clues for Impostors
-        function generateWordClues(word) {
-            const cleanWord = word.trim().toLowerCase();
-            const lettersOnly = cleanWord.replace(/[^a-z]/g, '');
-            const clues = [];
-
-            // 1. Word / Character length clue
-            const wordsArr = word.trim().split(/\s+/);
-            if (wordsArr.length > 1) {
-                clues.push(`Contains ${wordsArr.length} words (${lettersOnly.length} letters)`);
-            } else {
-                clues.push(`Word has ${lettersOnly.length} letters`);
-            }
-
-            // 2. Starting letter clue
-            if (lettersOnly.length > 0) {
-                clues.push(`Starts with the letter "${lettersOnly[0].toUpperCase()}"`);
-            }
-
-            // 3. Repeated letter counts (e.g. "Has 2 T's", "Has 2 O's")
-            const counts = {};
-            for (let char of lettersOnly) {
-                counts[char] = (counts[char] || 0) + 1;
-            }
-
-            const repeated = Object.entries(counts)
-                .filter(([char, count]) => count > 1)
-                .sort((a, b) => b[1] - a[1]);
-
-            if (repeated.length > 0) {
-                const repeatedHints = repeated.slice(0, 2).map(([char, count]) => `Has ${count} '${char.toUpperCase()}'s`);
-                clues.push(repeatedHints.join(' & '));
-            } else {
-                clues.push(`No repeated letters`);
-            }
-
-            return clues;
+            $('modal-custom-cat').classList.add('hidden');
+            openCategoryModal();
         }
 
         function saveCustomCategory() {
-            const name = document.getElementById('custom-cat-name').value.trim();
-            const wordsRaw = document.getElementById('custom-cat-words').value.trim();
+            const name = $('custom-cat-name').value.trim();
+            const vibe = $('custom-cat-vibe').value.trim();
+            const wordsRaw = $('custom-cat-words').value.trim();
 
-            if (!name) { alert("Please enter category name"); return; }
-            const words = wordsRaw.split(',').map(w => w.trim()).filter(w => w.length > 0);
+            if (!name) { toast("Please enter a category name"); return; }
+
+            const seen = new Set();
+            const words = [];
+            wordsRaw.split(',').forEach(chunk => {
+                const eq = chunk.indexOf('=');
+                const w = (eq > -1 ? chunk.slice(0, eq) : chunk).trim();
+                const h = (eq > -1 ? chunk.slice(eq + 1) : '').trim();
+                if (!w || seen.has(w.toLowerCase())) return;
+                seen.add(w.toLowerCase());
+                words.push({ w, h });
+            });
 
             if (words.length < 5) {
-                alert("Please enter at least 5 words separated by commas");
+                toast("Please enter at least 5 different words, separated by commas");
                 return;
             }
 
-            const newCat = {
-                id: `cat_custom_${Date.now()}`,
-                name: name,
-                words: words
-            };
-
-            const existingCustom = JSON.parse(localStorage.getItem('impostor_custom_cats') || '[]');
-            existingCustom.push(newCat);
-            localStorage.setItem('impostor_custom_cats', JSON.stringify(existingCustom));
+            const newCat = { id: `cat_custom_${Date.now()}`, name, vibe, words };
+            const existing = readCustomCategories();
+            existing.push(newCat);
+            writeCustomCategories(existing);
 
             loadCustomCategories();
             gameState.selectedCatIds.push(newCat.id);
             updateCategorySummary();
+            saveSettings();
 
-            document.getElementById('custom-cat-name').value = '';
-            document.getElementById('custom-cat-words').value = '';
+            $('custom-cat-name').value = '';
+            $('custom-cat-vibe').value = '';
+            $('custom-cat-words').value = '';
             closeCustomCatForm();
+            toast(`Saved "${name}"`);
         }
 
-        // Rules Modal
-        function openRuleModal() { document.getElementById('modal-rules').classList.remove('hidden'); }
-        function closeRuleModal() { document.getElementById('modal-rules').classList.add('hidden'); }
+        function deleteCustomCategory(catId) {
+            const cat = allCategories.find(c => c.id === catId);
+            if (!cat || !confirm(`Delete the custom category "${cat.name}"?`)) return;
+            writeCustomCategories(readCustomCategories().filter(c => c.id !== catId));
+            loadCustomCategories();
+            gameState.selectedCatIds = gameState.selectedCatIds.filter(id => id !== catId);
+            updateCategorySummary();
+            renderCategoryList();
+            saveSettings();
+        }
 
-        // Start Game Engine
+        // ---------------------------------------------------------------
+        // Rules modal
+        // ---------------------------------------------------------------
+        function openRuleModal() { $('modal-rules').classList.remove('hidden'); }
+        function closeRuleModal() { $('modal-rules').classList.add('hidden'); }
+
+        // ---------------------------------------------------------------
+        // Impostor hints
+        // ---------------------------------------------------------------
+        // Describes the *shape* of the word without revealing letters: how many
+        // words it has and how long they are.
+        function getWordShape(word) {
+            const parts = word.trim().split(/\s+/).map(p => (p.match(/[\p{L}\p{N}]/gu) || []).length).filter(n => n > 0);
+            const total = parts.reduce((a, b) => a + b, 0);
+            if (parts.length > 1) {
+                const shown = parts.length <= 4 ? parts.join(' + ') : String(total);
+                return `${parts.length} words (${shown} letters)`;
+            }
+            return `1 word (${total} letters)`;
+        }
+
+        function getFirstLetter(word) {
+            const m = word.match(/[\p{L}\p{N}]/u);
+            return m ? m[0].toUpperCase() : '?';
+        }
+
+        // Builds the list of intel rows an impostor sees, based on hint strength.
+        // Each row: [label, value]
+        function buildImpostorIntel() {
+            const level = gameState.hintLevel;
+            const word = gameState.currentWord;
+            const rows = [];
+            if (level === 'off') return rows;
+
+            const vibe = gameState.categoryVibe || gameState.categoryName;
+            rows.push(['Category vibe', vibe]);
+
+            if (level === 'light') return rows;
+
+            const curated = gameState.currentWordHint;
+            if (curated) rows.push(['Related clue', curated]);
+            // Words without a curated clue (custom categories) fall back to word shape
+            // so "standard" never shows a useless blank clue.
+            if (!curated || level === 'strong') rows.push(['Word shape', getWordShape(word)]);
+            if (level === 'strong') rows.push(['Starts with', `"${getFirstLetter(word)}"`]);
+            return rows;
+        }
+
+        function renderImpostorIntel() {
+            const rows = buildImpostorIntel();
+            const box = $('impostor-hints-box');
+            const list = $('impostor-hints-list');
+            list.innerHTML = '';
+
+            if (rows.length === 0) {
+                box.classList.add('hidden');
+            } else {
+                box.classList.remove('hidden');
+                rows.forEach(([label, value]) => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-baseline justify-between gap-3';
+                    li.innerHTML = `
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-purple-300 shrink-0">${escapeHtml(label)}</span>
+                        <span class="text-sm font-bold text-gray-100 text-right">${escapeHtml(value)}</span>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+            $('impostor-tip').innerText = `Tip: ${pickRandom(BLUFF_TIPS)}`;
+        }
+
+        // ---------------------------------------------------------------
+        // Start game engine
+        // ---------------------------------------------------------------
         function startGame() {
-            if (gameState.playerNames.length < 3) {
-                alert("At least 3 players are needed!");
+            if (gameState.playerNames.length < MIN_PLAYERS) {
+                toast(`At least ${MIN_PLAYERS} players are needed!`);
                 return;
             }
 
-            // Filter active categories
             const activeCategories = allCategories.filter(c => gameState.selectedCatIds.includes(c.id));
             if (activeCategories.length === 0) {
-                alert("Please select at least one category!");
+                toast("Please select at least one category!");
                 return;
             }
 
-            // Pick a word avoiding recent history
-            let pool = [];
-            activeCategories.forEach(cat => {
-                cat.words.forEach(w => {
-                    if (!gameState.usedWords.has(w)) {
-                        pool.push({ catName: cat.name, hint: cat.hint || cat.name, word: w });
-                    }
-                });
-            });
+            ensureAudio(); // unlock sound from this user gesture
+            clearTimerInterval();
 
-            // Reset history if pool exhausted
+            // Build a pool that avoids words already used this session
+            const buildPool = (skipUsed) => {
+                const pool = [];
+                activeCategories.forEach(cat => {
+                    cat.words.forEach(x => {
+                        if (skipUsed && gameState.usedWords.has(x.w.toLowerCase())) return;
+                        pool.push({ cat, entry: x });
+                    });
+                });
+                return pool;
+            };
+            let pool = buildPool(true);
             if (pool.length === 0) {
                 gameState.usedWords.clear();
-                activeCategories.forEach(cat => {
-                    cat.words.forEach(w => pool.push({ catName: cat.name, hint: cat.hint || cat.name, word: w }));
-                });
+                pool = buildPool(false);
             }
 
-            const randomPick = pool[Math.floor(Math.random() * pool.length)];
-            gameState.currentWord = randomPick.word;
-            gameState.categoryName = randomPick.catName;
-            gameState.currentSubHint = randomPick.hint;
-            gameState.usedWords.add(randomPick.word);
+            const pick = pickRandom(pool);
+            gameState.currentWord = pick.entry.w;
+            gameState.currentWordHint = pick.entry.h;
+            gameState.categoryName = pick.cat.name;
+            gameState.categoryVibe = pick.cat.vibe || pick.cat.name;
+            gameState.usedWords.add(pick.entry.w.toLowerCase());
 
-            // True random shuffling for Impostor selection
-            const shuffledPlayerList = shuffleArray(gameState.playerNames);
-            const impostorNames = new Set(shuffledPlayerList.slice(0, gameState.impostorCount));
+            // Random impostor selection
+            const maxImp = maxImpostorsFor(gameState.playerNames.length);
+            const impostorTotal = Math.min(gameState.impostorCount, maxImp);
+            const impostorNames = new Set(shuffleArray(gameState.playerNames).slice(0, impostorTotal));
 
             gameState.players = gameState.playerNames.map(name => ({
-                name: name,
+                name,
                 isImpostor: impostorNames.has(name),
                 isEliminated: false
             }));
 
+            gameState.inGame = true;
+            gameState.pending = null;
             gameState.currentPassIndex = 0;
             gameState.roundNumber = 1;
             gameState.startingPlayerName = "";
+            gameState.votes = {};
+
+            keepAwake();
             setupPassScreen();
             showScreen('screen-pass');
         }
 
+        // ---------------------------------------------------------------
+        // Pass-the-phone reveal
+        // ---------------------------------------------------------------
         function setupPassScreen() {
             const player = gameState.players[gameState.currentPassIndex];
-            document.getElementById('pass-player-title').innerText = `Pass to ${player.name}`;
+            $('pass-player-title').innerText = `Pass to ${player.name}`;
+            $('pass-progress').innerText = `Player ${gameState.currentPassIndex + 1} of ${gameState.players.length}`;
 
             gameState.isRevealed = false;
+            gameState.revealToken++;
 
             // Reset card visibility states
-            document.getElementById('card-hidden').classList.remove('hidden');
-            document.getElementById('card-civilian').classList.add('hidden');
-            document.getElementById('card-impostor').classList.add('hidden');
+            const hidden = $('card-hidden');
+            hidden.classList.remove('hidden', 'dragging');
+            hidden.style.transform = '';
+            hidden.style.opacity = '';
+            $('card-civilian').classList.add('hidden');
+            $('card-impostor').classList.add('hidden');
 
             // Reset "Next Player" safety lock
-            const nextBtn = document.getElementById('btn-next-player');
+            const nextBtn = $('btn-next-player');
             nextBtn.disabled = true;
             nextBtn.className = "w-full py-4 rounded-2xl bg-gray-700 opacity-50 cursor-not-allowed text-white font-extrabold text-base transition-all flex items-center justify-center gap-2";
             nextBtn.innerHTML = `SWIPE UP TO REVEAL <i data-lucide="lock" class="w-4 h-4"></i>`;
 
             setupDragToReveal();
-            lucide.createIcons();
+            refreshIcons();
+            try { $('role-card-container').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
         }
 
-        // Setup Scroll / Drag Up Gesture Handler
+        // Swipe-up / drag-up / scroll-up / keyboard to reveal. Uses pointer events so
+        // it works the same with a finger, mouse or pen, and the card follows the drag.
         function setupDragToReveal() {
-            const card = document.getElementById('role-card-container');
-            
-            let startY = 0;
-            let currentY = 0;
+            const card = $('role-card-container');
+            const hidden = $('card-hidden');
+            const THRESHOLD = 110;
+            let startY = null;
 
-            const handleStart = (e) => {
-                if (gameState.isRevealed) return;
-                startY = e.touches ? e.touches[0].clientY : e.clientY;
+            const resetDrag = () => {
+                startY = null;
+                hidden.classList.remove('dragging');
+                hidden.style.transform = '';
+                hidden.style.opacity = '';
             };
 
-            const handleMove = (e) => {
-                if (gameState.isRevealed || !startY) return;
-                currentY = e.touches ? e.touches[0].clientY : e.clientY;
-                const deltaY = startY - currentY; // Positive when dragging UP
+            card.onpointerdown = (e) => {
+                if (gameState.isRevealed) return;
+                if (e.target.closest && e.target.closest('button')) return;
+                startY = e.clientY;
+                hidden.classList.add('dragging');
+                try { card.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+            };
 
-                if (deltaY > 60) {
+            card.onpointermove = (e) => {
+                if (startY === null || gameState.isRevealed) return;
+                const dy = Math.max(0, startY - e.clientY); // positive when dragging UP
+                hidden.style.transform = `translateY(${-dy * 0.6}px)`;
+                hidden.style.opacity = String(Math.max(0.15, 1 - dy / 180));
+                if (dy > THRESHOLD) {
+                    resetDrag();
                     unlockRoleReveal();
-                    startY = 0;
                 }
             };
 
-            const handleEnd = () => {
-                startY = 0;
+            card.onpointerup = resetDrag;
+            card.onpointercancel = resetDrag;
+
+            card.onwheel = (e) => {
+                if (gameState.isRevealed) return;
+                if (Math.abs(e.deltaY) > 25) {
+                    e.preventDefault();
+                    unlockRoleReveal();
+                }
             };
 
-            // Touch events
-            card.ontouchstart = handleStart;
-            card.ontouchmove = handleMove;
-            card.ontouchend = handleEnd;
-
-            // Mouse wheel / scroll events
-            card.onwheel = (e) => {
-                if (!gameState.isRevealed && e.deltaY < -20) { // Scrolling UP
+            card.onkeydown = (e) => {
+                if (gameState.isRevealed) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp') {
+                    e.preventDefault();
                     unlockRoleReveal();
                 }
             };
         }
 
         function unlockRoleReveal() {
-            if (gameState.isRevealed) return;
+            if (gameState.isRevealed || !gameState.inGame) return;
             gameState.isRevealed = true;
+            const token = ++gameState.revealToken;
 
             const player = gameState.players[gameState.currentPassIndex];
-            document.getElementById('card-hidden').classList.add('hidden');
+            const hidden = $('card-hidden');
+            hidden.classList.add('hidden');
+            hidden.classList.remove('dragging');
+            hidden.style.transform = '';
+            hidden.style.opacity = '';
 
             if (player.isImpostor) {
-                document.getElementById('card-impostor').classList.remove('hidden');
-                document.getElementById('impostor-hint-cat').innerText = getRelatedWordHint(gameState.currentWord, gameState.categoryName);
-
-                const wordClues = generateWordClues(gameState.currentWord);
-                const cluesListEl = document.getElementById('impostor-word-clues');
-                cluesListEl.innerHTML = wordClues.map(c => `<li>${c}</li>`).join('');
+                $('card-impostor').classList.remove('hidden');
+                renderImpostorIntel();
 
                 const teammates = gameState.players
                     .filter(p => p.isImpostor && p.name !== player.name)
                     .map(p => p.name);
-
-                const teamEl = document.getElementById('teammates-list');
-                teamEl.innerText = teammates.length > 0 ? teammates.join(', ') : 'None (Solo Impostor)';
+                $('teammates-list').innerText = teammates.length > 0 ? teammates.join(', ') : 'None (Solo Impostor)';
             } else {
-                document.getElementById('card-civilian').classList.remove('hidden');
-                document.getElementById('reveal-cat-name').innerText = gameState.categoryName;
-                document.getElementById('reveal-word').innerText = gameState.currentWord;
+                $('card-civilian').classList.remove('hidden');
+                $('reveal-cat-name').innerText = gameState.categoryName;
+                $('reveal-word').innerText = gameState.currentWord;
             }
 
-            // Enable Next Player button after 1.5 seconds safety guardrail delay
-            const nextBtn = document.getElementById('btn-next-player');
-            nextBtn.innerText = "WAIT (1s)...";
+            vibrate(30);
 
+            // Short safety delay so the next button can't be double-tapped past the reveal
+            const nextBtn = $('btn-next-player');
+            nextBtn.innerText = "WAIT…";
             setTimeout(() => {
+                if (token !== gameState.revealToken) return; // screen changed meanwhile
                 nextBtn.disabled = false;
                 nextBtn.className = "w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-lg shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer";
-                nextBtn.innerHTML = `GOT IT! NEXT PLAYER <i data-lucide="arrow-right" class="w-5 h-5"></i>`;
-                lucide.createIcons();
+                nextBtn.innerHTML = `GOT IT! HIDE &amp; PASS <i data-lucide="arrow-right" class="w-5 h-5"></i>`;
+                refreshIcons();
             }, 1200);
 
-            lucide.createIcons();
+            refreshIcons();
         }
 
         function nextPlayerPass() {
@@ -1171,101 +1850,151 @@
             }
         }
 
-        // Discussion Phase & Timer
+        // ---------------------------------------------------------------
+        // Discussion phase & timer
+        // ---------------------------------------------------------------
         function getActiveVoters() {
             return gameState.players.filter(p => !p.isEliminated);
         }
 
+        function clearTimerInterval() {
+            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+            gameState.timerInterval = null;
+        }
+
         function startDiscussionPhase() {
-            // Select starting player
             const active = getActiveVoters();
-            if (gameState.roundNumber === 1) {
-                // Round 1: Choose randomly from Civilians only (avoid Impostor)
-                const civilians = active.filter(p => !p.isImpostor);
-                const chosen = civilians.length > 0 
-                    ? civilians[Math.floor(Math.random() * civilians.length)]
-                    : active[Math.floor(Math.random() * active.length)];
-                gameState.startingPlayerName = chosen.name;
-                document.getElementById('starter-round-badge').innerText = 'Civilian Pick';
-            } else {
-                // Round 2+: Pure random selection from any surviving player
-                const chosen = active[Math.floor(Math.random() * active.length)];
-                gameState.startingPlayerName = chosen.name;
-                document.getElementById('starter-round-badge').innerText = `Round ${gameState.roundNumber} Pick`;
-            }
 
-            document.getElementById('starter-player-name').innerText = gameState.startingPlayerName;
+            // Fully random starter. (Never forcing a civilian to start, since that would
+            // tell everyone the first speaker is innocent.)
+            const starter = pickRandom(active);
+            gameState.startingPlayerName = starter.name;
+            $('starter-round-badge').innerText = 'Random Pick';
+            $('starter-player-name').innerText = starter.name;
+            $('discussion-round-badge').innerText = `Round ${gameState.roundNumber} · Discussion`;
 
-            // Render active roster
+            // Roster (ejected players stay visible but greyed out)
             const activeImpostors = active.filter(p => p.isImpostor).length;
-            document.getElementById('game-impostor-count-badge').innerText = `${activeImpostors} Impostor${activeImpostors > 1 ? 's' : ''} Hiding`;
+            $('game-impostor-count-badge').innerText = `${activeImpostors} Impostor${activeImpostors === 1 ? '' : 's'} Hiding`;
 
-            const grid = document.getElementById('game-players-grid');
+            const grid = $('game-players-grid');
             grid.innerHTML = '';
-            active.forEach(p => {
+            gameState.players.forEach(p => {
                 const card = document.createElement('div');
-                const isStarter = p.name === gameState.startingPlayerName;
-                card.className = `p-3 rounded-xl border flex items-center justify-between ${
-                    isStarter ? 'bg-indigo-500/15 border-indigo-500/50' : 'bg-brand-dark/80 border-brand-border/60'
+                const isStarter = !p.isEliminated && p.name === gameState.startingPlayerName;
+                card.className = `p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                    p.isEliminated ? 'bg-brand-dark/40 border-brand-border/30 opacity-50'
+                    : isStarter ? 'bg-indigo-500/15 border-indigo-500/50' : 'bg-brand-dark/80 border-brand-border/60'
                 }`;
                 card.innerHTML = `
-                    <span class="text-xs font-bold text-gray-200">${escapeHtml(p.name)}</span>
+                    <span class="text-xs font-bold text-gray-200 truncate ${p.isEliminated ? 'line-through' : ''}">${escapeHtml(p.name)}</span>
+                    ${p.isEliminated ? '<span class="text-[10px] font-bold text-gray-400 bg-gray-500/20 px-2 py-0.5 rounded border border-gray-500/30">OUT</span>' : ''}
                     ${isStarter ? '<span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/20 px-2 py-0.5 rounded border border-indigo-500/30">STARTS</span>' : ''}
                 `;
                 grid.appendChild(card);
             });
 
-            // Timer setup
-            clearInterval(gameState.timerInterval);
-            gameState.timerIsPaused = false;
-
-            if (gameState.timerMinutes === 0) {
-                document.getElementById('game-timer-display').innerText = "NO LIMIT";
-            } else {
-                gameState.timerRemainingSec = Math.round(gameState.timerMinutes * 60);
-                updateTimerDisplay();
-                gameState.timerInterval = setInterval(() => {
-                    if (!gameState.timerIsPaused) {
-                        gameState.timerRemainingSec--;
-                        updateTimerDisplay();
-                        if (gameState.timerRemainingSec <= 0) {
-                            clearInterval(gameState.timerInterval);
-                        }
-                    }
-                }, 1000);
-            }
-
+            setupTimerForRound();
             showScreen('screen-game');
-            lucide.createIcons();
+            refreshIcons();
         }
 
-        function updateTimerDisplay() {
-            if (gameState.timerMinutes === 0) return;
-            const mins = Math.floor(gameState.timerRemainingSec / 60);
-            const secs = gameState.timerRemainingSec % 60;
-            document.getElementById('game-timer-display').innerText = 
-                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        function setTimerColor(cls) {
+            const el = $('game-timer-display');
+            el.classList.remove('text-emerald-400', 'text-amber-400', 'text-red-400', 'text-gray-300', 'time-up');
+            el.classList.add(cls);
+        }
+
+        function setToggleButton(paused) {
+            $('btn-timer-toggle').innerHTML = paused
+                ? `<i data-lucide="play" class="w-3.5 h-3.5"></i> Resume`
+                : `<i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause`;
+            refreshIcons();
+        }
+
+        function setupTimerForRound() {
+            clearTimerInterval();
+            gameState.timerIsPaused = false;
+            gameState.timerFinished = false;
+            $('timeup-banner').classList.add('hidden');
+            setToggleButton(false);
+
+            const display = $('game-timer-display');
+            if (gameState.timerMinutes === 0) {
+                display.className = 'text-3xl font-black font-mono text-gray-300 my-3 tracking-tight';
+                display.innerText = 'NO LIMIT';
+                $('timer-controls').classList.add('hidden');
+                return;
+            }
+
+            display.className = 'text-5xl font-black font-mono text-emerald-400 my-2 tracking-tight';
+            $('timer-controls').classList.remove('hidden');
+            startTimer(Math.round(gameState.timerMinutes * 60) * 1000);
+        }
+
+        // The timer is based on an end timestamp rather than counting ticks, so it
+        // stays accurate even if the tab is throttled or the phone sleeps briefly.
+        function startTimer(durationMs) {
+            clearTimerInterval();
+            gameState.timerEndAt = Date.now() + durationMs;
+            renderTimer(Math.ceil(durationMs / 1000));
+            gameState.timerInterval = setInterval(tickTimer, 250);
+        }
+
+        function tickTimer() {
+            if (gameState.timerIsPaused || gameState.timerFinished) return;
+            const remainingMs = gameState.timerEndAt - Date.now();
+            renderTimer(Math.max(0, Math.ceil(remainingMs / 1000)));
+            if (remainingMs <= 0) onTimeUp();
+        }
+
+        function renderTimer(totalSec) {
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            $('game-timer-display').innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            if (totalSec <= 10) setTimerColor('text-red-400');
+            else if (totalSec <= 30) setTimerColor('text-amber-400');
+            else setTimerColor('text-emerald-400');
+        }
+
+        function onTimeUp() {
+            gameState.timerFinished = true;
+            clearTimerInterval();
+            renderTimer(0);
+            $('game-timer-display').classList.add('time-up');
+            $('timeup-banner').classList.remove('hidden');
+            beep(880, 0, 0.18);
+            beep(880, 0.28, 0.18);
+            beep(1175, 0.56, 0.35);
+            vibrate([250, 120, 250, 120, 400]);
         }
 
         function toggleTimer() {
-            gameState.timerIsPaused = !gameState.timerIsPaused;
-            const btn = document.getElementById('btn-timer-toggle');
-            btn.innerHTML = gameState.timerIsPaused 
-                ? `<i data-lucide="play" class="w-3.5 h-3.5"></i> Resume` 
-                : `<i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause`;
-            lucide.createIcons();
+            if (gameState.timerMinutes === 0 || gameState.timerFinished) return;
+            if (!gameState.timerIsPaused) {
+                gameState.timerRemainingMs = Math.max(0, gameState.timerEndAt - Date.now());
+                gameState.timerIsPaused = true;
+            } else {
+                gameState.timerEndAt = Date.now() + gameState.timerRemainingMs;
+                gameState.timerIsPaused = false;
+            }
+            setToggleButton(gameState.timerIsPaused);
         }
 
         function resetTimer() {
-            if (gameState.timerMinutes > 0) {
-                gameState.timerRemainingSec = Math.round(gameState.timerMinutes * 60);
-                updateTimerDisplay();
-            }
+            if (gameState.timerMinutes === 0) return;
+            gameState.timerIsPaused = false;
+            gameState.timerFinished = false;
+            $('timeup-banner').classList.add('hidden');
+            setToggleButton(false);
+            startTimer(Math.round(gameState.timerMinutes * 60) * 1000);
         }
 
-        // Voting Mechanics with Two-Step Confirmation
+        // ---------------------------------------------------------------
+        // Voting (two-step confirmation)
+        // ---------------------------------------------------------------
         function startVotingPhase() {
-            clearInterval(gameState.timerInterval);
+            clearTimerInterval();
             gameState.votes = {};
             gameState.votingVoterIdx = 0;
             setupVotingTurn();
@@ -1277,11 +2006,10 @@
             const voter = activeVoters[gameState.votingVoterIdx];
             gameState.selectedVoteTarget = null;
 
-            document.getElementById('voting-voter-title').innerText = `${voter.name}'s Vote`;
-            document.getElementById('voting-progress-text').innerText = `${gameState.votingVoterIdx + 1} / ${activeVoters.length} Voted`;
+            $('voting-voter-title').innerText = `${voter.name}'s Vote`;
+            $('voting-progress-text').innerText = `${gameState.votingVoterIdx + 1} / ${activeVoters.length} Voting`;
 
-            // Reset Confirm Button
-            const confirmBtn = document.getElementById('btn-confirm-vote');
+            const confirmBtn = $('btn-confirm-vote');
             confirmBtn.disabled = true;
             confirmBtn.className = "w-full py-3.5 rounded-xl bg-gray-700 opacity-50 cursor-not-allowed font-extrabold text-white text-sm transition-all flex items-center justify-center gap-2";
             confirmBtn.innerText = "SELECT A SUSPECT ABOVE";
@@ -1292,42 +2020,44 @@
         function renderVotingGrid() {
             const activeVoters = getActiveVoters();
             const voter = activeVoters[gameState.votingVoterIdx];
-            const grid = document.getElementById('voting-options-grid');
+            const grid = $('voting-options-grid');
             grid.innerHTML = '';
 
             activeVoters.forEach(p => {
-                if (p.name !== voter.name) {
-                    const isSelected = gameState.selectedVoteTarget === p.name;
-                    const btn = document.createElement('button');
-                    btn.className = `w-full p-3.5 border rounded-xl font-bold text-sm transition-all flex items-center justify-between ${
-                        isSelected 
-                        ? 'bg-red-500/20 border-red-500 text-white shadow-lg shadow-red-500/20' 
-                        : 'bg-brand-dark hover:bg-brand-border/40 border-brand-border text-gray-200'
-                    }`;
-                    btn.innerHTML = `
-                        <span>${escapeHtml(p.name)}</span>
-                        ${isSelected ? '<span class="text-xs text-red-400 uppercase font-black">SELECTED</span>' : '<i data-lucide="circle" class="w-4 h-4 text-gray-500"></i>'}
-                    `;
-                    btn.onclick = () => selectVoteTarget(p.name);
-                    grid.appendChild(btn);
-                }
+                if (p.name === voter.name) return;
+                const isSelected = gameState.selectedVoteTarget === p.name;
+                const btn = document.createElement('button');
+                btn.className = `w-full p-3.5 border rounded-xl font-bold text-sm transition-all flex items-center justify-between ${
+                    isSelected
+                    ? 'bg-red-500/20 border-red-500 text-white shadow-lg shadow-red-500/20'
+                    : 'bg-brand-dark hover:bg-brand-border/40 border-brand-border text-gray-200'
+                }`;
+                btn.innerHTML = `
+                    <span class="truncate">${escapeHtml(p.name)}</span>
+                    ${isSelected ? '<span class="text-xs text-red-400 uppercase font-black">SELECTED</span>' : '<i data-lucide="circle" class="w-4 h-4 text-gray-500"></i>'}
+                `;
+                btn.onclick = () => selectVoteTarget(p.name);
+                grid.appendChild(btn);
             });
-            lucide.createIcons();
+
+            // Highlight the skip button when it is the current choice
+            const skipSelected = gameState.selectedVoteTarget === 'skip';
+            $('btn-skip-vote').className = `w-full py-2.5 rounded-xl border border-dashed font-bold text-xs transition-all ${
+                skipSelected ? 'border-amber-400 text-amber-300 bg-amber-500/10' : 'border-gray-600 text-gray-400 hover:bg-brand-dark'
+            }`;
+            $('btn-skip-vote').innerText = skipSelected ? 'SKIP VOTE ✓' : 'SKIP VOTE';
+
+            refreshIcons();
         }
 
         function selectVoteTarget(targetName) {
             gameState.selectedVoteTarget = targetName;
             renderVotingGrid();
 
-            const confirmBtn = document.getElementById('btn-confirm-vote');
+            const confirmBtn = $('btn-confirm-vote');
             confirmBtn.disabled = false;
             confirmBtn.className = "w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-indigo-600 hover:from-red-500 hover:to-indigo-500 font-extrabold text-white text-sm shadow-lg shadow-indigo-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer";
-            
-            if (targetName === 'skip') {
-                confirmBtn.innerText = "CONFIRM SKIP VOTE";
-            } else {
-                confirmBtn.innerText = `CONFIRM VOTE FOR ${targetName.toUpperCase()}`;
-            }
+            confirmBtn.innerText = targetName === 'skip' ? "CONFIRM SKIP VOTE" : `CONFIRM VOTE FOR ${targetName.toUpperCase()}`;
         }
 
         function confirmSelectedVote() {
@@ -1336,6 +2066,7 @@
             const activeVoters = getActiveVoters();
             const voter = activeVoters[gameState.votingVoterIdx];
             gameState.votes[voter.name] = gameState.selectedVoteTarget;
+            gameState.selectedVoteTarget = null; // guards against a double-tap on confirm
 
             gameState.votingVoterIdx++;
             if (gameState.votingVoterIdx < activeVoters.length) {
@@ -1345,67 +2076,111 @@
             }
         }
 
+        // ---------------------------------------------------------------
+        // Results
+        // ---------------------------------------------------------------
         function calculateAndShowResults() {
             const activeVoters = getActiveVoters();
             const tally = {};
-            activeVoters.forEach(p => tally[p.name] = 0);
+            const votersFor = {};
+            activeVoters.forEach(p => { tally[p.name] = 0; votersFor[p.name] = []; });
+            let skips = 0;
 
-            Object.values(gameState.votes).forEach(target => {
-                if (target !== 'skip' && tally[target] !== undefined) {
+            Object.entries(gameState.votes).forEach(([voter, target]) => {
+                if (target === 'skip') skips++;
+                else if (tally[target] !== undefined) {
                     tally[target]++;
+                    votersFor[target].push(voter);
                 }
             });
 
-            let maxVotes = -1;
-            let mostVotedName = null;
-            let isTie = false;
+            const maxVotes = Math.max(0, ...Object.values(tally));
+            const leaders = Object.keys(tally).filter(n => tally[n] === maxVotes);
+            const isTie = maxVotes > 0 && leaders.length > 1;
 
-            Object.keys(tally).forEach(name => {
-                if (tally[name] > maxVotes) {
-                    maxVotes = tally[name];
-                    mostVotedName = name;
-                    isTie = false;
-                } else if (tally[name] === maxVotes && maxVotes > 0) {
-                    isTie = true;
-                }
-            });
-
-            let ejectedPlayer = null;
-            if (mostVotedName && maxVotes > 0 && !isTie) {
-                ejectedPlayer = gameState.players.find(p => p.name === mostVotedName);
-                if (ejectedPlayer) {
-                    ejectedPlayer.isEliminated = true;
-                }
+            let ejected = null;
+            if (maxVotes > 0 && !isTie) {
+                ejected = gameState.players.find(p => p.name === leaders[0]);
+                ejected.isEliminated = true;
             }
 
-            const remainingActive = gameState.players.filter(p => !p.isEliminated);
-            const remainingImpostors = remainingActive.filter(p => p.isImpostor).length;
-            const remainingCivilians = remainingActive.filter(p => !p.isImpostor).length;
+            const remaining = gameState.players.filter(p => !p.isEliminated);
+            const remainingImpostors = remaining.filter(p => p.isImpostor).length;
+            const remainingCivilians = remaining.length - remainingImpostors;
 
-            let gameOver = false;
-            let civiliansWon = false;
-
+            let outcome = 'continue';
             if (remainingImpostors === 0) {
-                gameOver = true;
-                civiliansWon = true;
+                outcome = gameState.lastChance ? 'lastchance' : 'civilians';
             } else if (remainingImpostors >= remainingCivilians) {
-                gameOver = true;
-                civiliansWon = false;
+                outcome = 'impostors';
             }
 
-            const iconBox = document.getElementById('result-badge-icon');
-            const titleEl = document.getElementById('result-outcome-title');
-            const subEl = document.getElementById('result-outcome-sub');
-            const continueBox = document.getElementById('midgame-continue-box');
-            const detailsBox = document.getElementById('game-ended-details-box');
-            const gameOverBtns = document.getElementById('game-over-buttons');
+            const rows = Object.keys(tally)
+                .map(name => ({ name, votes: tally[name], voters: votersFor[name] }))
+                .filter(r => r.votes > 0)
+                .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
 
-            const ejectedNameEl = document.getElementById('result-ejected-name');
-            const ejectedIdEl = document.getElementById('result-ejected-identity');
+            gameState.pending = {
+                ejected, maxVotes, isTie, rows, skips,
+                remainingImpostors, remainingCount: remaining.length,
+                outcome
+            };
 
-            if (ejectedPlayer) {
-                ejectedNameEl.innerText = `${ejectedPlayer.name} (${maxVotes} ${maxVotes === 1 ? 'vote' : 'votes'})`;
-                if (ejectedPlayer.isImpostor) {
+            renderResults();
+            if (outcome === 'continue' || outcome === 'lastchance') vibrate(60);
+            showScreen('screen-results');
+        }
+
+        function setResultHeader(iconClass, iconName, titleClass, title, sub) {
+            const iconBox = $('result-badge-icon');
+            iconBox.className = `w-12 h-12 mx-auto rounded-full flex items-center justify-center mb-2 ${iconClass}`;
+            iconBox.innerHTML = `<i data-lucide="${iconName}" class="w-6 h-6"></i>`;
+            const titleEl = $('result-outcome-title');
+            titleEl.className = `text-3xl font-black ${titleClass}`;
+            titleEl.innerText = title;
+            $('result-outcome-sub').innerText = sub;
+        }
+
+        function renderTally(rows, skips) {
+            const box = $('result-tally');
+            box.innerHTML = '';
+            if (rows.length === 0 && skips === 0) {
+                box.innerHTML = '<p class="text-xs text-gray-500 text-center">No votes were cast.</p>';
+                return;
+            }
+            const top = Math.max(1, ...rows.map(r => r.votes));
+            rows.forEach(r => {
+                const row = document.createElement('div');
+                row.className = 'p-2.5 rounded-xl bg-brand-dark/70 border border-brand-border/60';
+                row.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-gray-200 truncate">${escapeHtml(r.name)}</span>
+                        <span class="text-xs font-black text-red-300">${r.votes} ${r.votes === 1 ? 'vote' : 'votes'}</span>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-brand-border/60 mt-1.5 overflow-hidden">
+                        <div class="h-full rounded-full bg-gradient-to-r from-red-500 to-indigo-500" style="width:${Math.round((r.votes / top) * 100)}%"></div>
+                    </div>
+                    <p class="text-[10px] text-gray-500 mt-1 truncate">from ${r.voters.map(escapeHtml).join(', ')}</p>
+                `;
+                box.appendChild(row);
+            });
+            if (skips > 0) {
+                const row = document.createElement('p');
+                row.className = 'text-[11px] text-gray-500 text-center';
+                row.innerText = `${skips} skipped`;
+                box.appendChild(row);
+            }
+        }
+
+        function renderResults() {
+            const m = gameState.pending;
+            const ejectedNameEl = $('result-ejected-name');
+            const ejectedIdEl = $('result-ejected-identity');
+
+            // Ejection box
+            if (m.ejected) {
+                ejectedNameEl.innerText = `${m.ejected.name} (${m.maxVotes} ${m.maxVotes === 1 ? 'vote' : 'votes'})`;
+                if (m.ejected.isImpostor) {
                     ejectedIdEl.innerText = 'Was an Impostor!';
                     ejectedIdEl.className = 'text-xs font-semibold text-emerald-400';
                 } else {
@@ -1413,75 +2188,98 @@
                     ejectedIdEl.className = 'text-xs font-semibold text-red-400';
                 }
             } else {
-                ejectedNameEl.innerText = isTie ? 'Tie Vote (No one ejected)' : 'Skipped Vote';
-                ejectedIdEl.innerText = 'No player received majority vote.';
+                ejectedNameEl.innerText = m.isTie ? "It's a tie!" : 'Nobody was voted for';
+                ejectedIdEl.innerText = m.isTie ? 'Nobody is ejected this round.' : 'No player received any votes.';
                 ejectedIdEl.className = 'text-xs font-semibold text-gray-400';
             }
+            renderTally(m.rows, m.skips);
 
-            if (!gameOver) {
-                // Game continues!
-                iconBox.className = 'w-12 h-12 mx-auto rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center mb-2';
-                iconBox.innerHTML = `<i data-lucide="alert-triangle" class="w-6 h-6"></i>`;
-                titleEl.innerText = 'Round Complete';
-                titleEl.className = 'text-3xl font-black text-amber-400';
-                subEl.innerText = `${remainingImpostors} ${remainingImpostors === 1 ? 'Impostor' : 'Impostors'} still hiding among ${remainingActive.length} active players!`;
+            const continueBox = $('midgame-continue-box');
+            const lastChanceBox = $('lastchance-box');
+            const detailsBox = $('game-ended-details-box');
+            const gameOverBtns = $('game-over-buttons');
+            [continueBox, lastChanceBox, detailsBox, gameOverBtns].forEach(el => el.classList.add('hidden'));
 
-                continueBox.classList.remove('hidden');
-                detailsBox.classList.add('hidden');
-                gameOverBtns.classList.add('hidden');
-            } else {
-                // Game Over
-                continueBox.classList.add('hidden');
-                detailsBox.classList.remove('hidden');
-                gameOverBtns.classList.remove('hidden');
+            switch (m.outcome) {
+                case 'continue':
+                    setResultHeader('bg-amber-500/20 text-amber-400', 'alert-triangle', 'text-amber-400', 'Round Complete',
+                        `${m.remainingImpostors} ${m.remainingImpostors === 1 ? 'Impostor' : 'Impostors'} still hiding among ${m.remainingCount} active players!`);
+                    continueBox.classList.remove('hidden');
+                    break;
 
-                if (civiliansWon) {
-                    iconBox.className = 'w-12 h-12 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-2';
-                    iconBox.innerHTML = `<i data-lucide="shield-check" class="w-6 h-6"></i>`;
-                    titleEl.innerText = 'Civilians Win!';
-                    titleEl.className = 'text-3xl font-black text-emerald-400';
-                    subEl.innerText = 'All Impostors were successfully eliminated!';
-                } else {
-                    iconBox.className = 'w-12 h-12 mx-auto rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mb-2';
-                    iconBox.innerHTML = `<i data-lucide="shield-alert" class="w-6 h-6"></i>`;
-                    titleEl.innerText = 'Impostors Win!';
-                    titleEl.className = 'text-3xl font-black text-red-500';
-                    subEl.innerText = 'The Impostors reached equality with civilians!';
+                case 'lastchance': {
+                    const names = gameState.players.filter(p => p.isImpostor).map(p => p.name);
+                    setResultHeader('bg-pink-500/20 text-pink-400', 'target', 'text-pink-400', 'Impostor Caught!',
+                        'The civilians are about to win… unless the impostor can guess the word.');
+                    $('lastchance-names').innerText = names.length > 1 ? `${names.join(' & ')} (one guess between you)` : names[0];
+                    lastChanceBox.classList.remove('hidden');
+                    break;
                 }
 
-                document.getElementById('result-secret-word').innerText = gameState.currentWord;
-                document.getElementById('result-category').innerText = `Category: ${gameState.categoryName}`;
+                default: // 'civilians' | 'impostors' | 'stolen'
+                    finishGameUI(m.outcome);
+            }
+            refreshIcons();
+        }
 
-                const listEl = document.getElementById('result-impostors-list');
-                listEl.innerHTML = '';
-
-                gameState.players.filter(p => p.isImpostor).forEach(imp => {
-                    const item = document.createElement('div');
-                    item.className = 'p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-between';
-                    item.innerHTML = `
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center font-bold text-xs">
-                                <i data-lucide="user-x" class="w-4 h-4"></i>
-                            </div>
-                            <div class="text-left">
-                                <p class="font-bold text-red-400 text-sm">${escapeHtml(imp.name)}</p>
-                                <p class="text-[10px] text-red-300/70">${imp.isEliminated ? 'Ejected' : 'Survived'}</p>
-                            </div>
-                        </div>
-                        <span class="px-2.5 py-1 bg-red-500/20 text-red-300 text-xs font-bold rounded-lg border border-red-500/30">
-                            IMPOSTOR
-                        </span>
-                    `;
-                    listEl.appendChild(item);
-                });
+        function finishGameUI(outcome) {
+            if (outcome === 'civilians') {
+                setResultHeader('bg-emerald-500/20 text-emerald-400', 'shield-check', 'text-emerald-400', 'Civilians Win!',
+                    gameState.lastChance ? "The impostor's last-chance guess missed!" : 'All Impostors were successfully eliminated!');
+            } else if (outcome === 'stolen') {
+                setResultHeader('bg-red-500/20 text-red-400', 'shield-alert', 'text-red-500', 'Impostors Win!',
+                    'They guessed the secret word and stole the victory!');
+            } else {
+                setResultHeader('bg-red-500/20 text-red-400', 'shield-alert', 'text-red-500', 'Impostors Win!',
+                    'The Impostors reached equality with civilians!');
             }
 
-            lucide.createIcons();
-            showScreen('screen-results');
+            $('midgame-continue-box').classList.add('hidden');
+            $('lastchance-box').classList.add('hidden');
+            $('game-ended-details-box').classList.remove('hidden');
+            $('game-over-buttons').classList.remove('hidden');
+
+            $('result-secret-word').innerText = gameState.currentWord;
+            $('result-category').innerText = `Category: ${gameState.categoryName}`;
+
+            const listEl = $('result-impostors-list');
+            listEl.innerHTML = '';
+            gameState.players.filter(p => p.isImpostor).forEach(imp => {
+                const item = document.createElement('div');
+                item.className = 'p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-between gap-2';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 h-8 shrink-0 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center font-bold text-xs">
+                            <i data-lucide="user-x" class="w-4 h-4"></i>
+                        </div>
+                        <div class="text-left min-w-0">
+                            <p class="font-bold text-red-400 text-sm truncate">${escapeHtml(imp.name)}</p>
+                            <p class="text-[10px] text-red-300/70">${imp.isEliminated ? 'Ejected' : 'Survived'}</p>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 bg-red-500/20 text-red-300 text-xs font-bold rounded-lg border border-red-500/30">
+                        IMPOSTOR
+                    </span>
+                `;
+                listEl.appendChild(item);
+            });
+
+            // The game is over: stop keeping the screen awake
+            gameState.inGame = false;
+            releaseAwake();
+            refreshIcons();
+        }
+
+        function resolveLastChance(guessedCorrectly) {
+            if (!gameState.pending || gameState.pending.outcome !== 'lastchance') return;
+            gameState.pending.outcome = guessedCorrectly ? 'stolen' : 'civilians';
+            vibrate(guessedCorrectly ? [80, 60, 80] : 40);
+            finishGameUI(gameState.pending.outcome);
         }
 
         function continueNextRound() {
             gameState.roundNumber++;
+            gameState.pending = null;
             startDiscussionPhase();
         }
     </script>
